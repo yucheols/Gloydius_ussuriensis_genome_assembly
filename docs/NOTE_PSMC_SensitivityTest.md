@@ -9,5 +9,16 @@ Here, we will test whether the use of this parameter produced the apparent peak 
 
 We will run this with 500 iterations and examine the primary fit to see if the Ne peak we initially estimated was indeed an artifact.
 
+### Directory structure
+Let's setup a suitable directory structure:
+```sh
+PROJECT="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo"
+WORK="${PROJECT}/demography_PSMC_param_test"
+
+mkdir -p "${WORK}"/{00_reference,01_haplotypes,02_dipcall,03_consensus,04_psmc,05_model_comparison}
+
+cd "${WORK}"
+```
+
 ### Diploid consensus sequence using `hifiasm` output
 Another thing we are going to do differently here is how we generate the diploid consensus sequence used for PSMC. Rather than mapping the low-coverage Illumina read back to the haploid reference (which we did initially and how it was done in the original PSMC paper by Li and Durbin), we will use the two haplotypes output by `hifiasm` to generate the necessary diploid information. Specifically, we will use `Dipcall` to identify variants from two haplotype assemblies aligned to a common reference.
