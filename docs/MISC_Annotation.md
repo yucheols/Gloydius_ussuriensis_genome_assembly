@@ -1436,7 +1436,717 @@ echo "End time: $(date)"
 echo "============================================================"
 ```
 
-...Also let's get proteins from other snake species. Dylan already created the longest isoform fasta file from these species. Let's just copy them over:
+Let's inspect the results:
+```sh
+ROOT="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/proteomes"
+
+column -t -s $'\t' "${ROOT}/compleasm_longest/compleasm_proteome_summary_ranked.tsv"
+cat "${ROOT}/compleasm_longest/failed_proteomes.txt"
+```
+
+```sh
+| Species | Proteins | Complete | Single-copy | Duplicated | Fragmented | Missing |
+|---|---:|---:|---:|---:|---:|---:|
+| *C. tigris* | 19,449 | 92.78% | 81.68% | 11.10% | 1.32% | 5.90% |
+| *G. shedaoensis* | 19,802 | 89.96% | 79.91% | 10.05% | 1.93% | 8.11% |
+| *T. albolabris* | 21,048 | 88.25% | 78.90% | 9.35% | 2.09% | 9.66% |
+| *C. viridis* | 18,880 | 88.15% | 75.81% | 12.34% | 1.44% | 10.41% |
+| *P. mucrosquamatus* | 20,058 | 87.61% | 77.59% | 10.02% | 4.00% | 8.39% |
+| *C. gasperettii* | 26,100 | 85.29% | 76.36% | 8.92% | 3.82% | 10.89% |
+| *C. adamanteus* | 21,841 | 76.15% | 67.90% | 8.25% | 9.37% | 14.48% |
+| *D. acutus* | 24,402 | 74.88% | 67.20% | 7.68% | 7.58% | 17.54% |
+```
+ 
+Now, let's standardize the fasta headers. The script below will:
+ - Process all eight representative proteomes.
+ - Assign species-specific protein IDs.
+ - Preserve the original protein and gene identifiers in a mapping table.
+ - Check for duplicate identifiers across all eight species.
+ - Verify that protein sequences and counts remain unchanged.
+ - Store the standardized FASTAs in a separate directory without modifying the original files.
+
+```sh
+conda activate funannotate
+
+python3 - <<'PY'
+from pathlib import Path
+from Bio import SeqIO
+from Bio.SeqRecord import SeqRecord
+import csv
+import re
+
+
+#####  directories
+
+project = Path("/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo")
+
+indir = project / "annotation/proteomes/additional_prot_longest"
+outdir = project / "annotation/proteomes/additional_prot_standardized"
+mapdir = indir / "mapping"
+
+outdir.mkdir(parents=True, exist_ok=True)
+
+
+#####  species prefixes
+
+prefixes = {
+    "Cerastes_gasperettii": "Cgas",
+    "Crotalus_adamanteus": "Cada",
+    "Crotalus_tigris": "Ctig",
+    "Crotalus_viridis": "Cvir",
+    "Deinagkistrodon_acutus": "Dacu",
+    "Gloydius_shedaoensis": "Gshe",
+    "Protobothrops_mucrosquamatus": "Pmuc",
+    "Trimeresurus_albolabris": "Talb"
+}
+
+
+#####  expected representative protein counts
+
+expected_counts = {
+    "Cerastes_gasperettii": 26100,
+    "Crotalus_adamanteus": 21841,
+    "Crotalus_tigris": 19449,
+    "Crotalus_viridis": 18880,
+    "Deinagkistrodon_acutus": 24402,
+    "Gloydius_shedaoensis": 19802,
+    "Protobothrops_mucrosquamatus": 20058,
+    "Trimeresurus_albolabris": 21048
+}
+
+
+#####  check input files
+
+for species in prefixes:
+
+    fasta = indir / f"{species}.longest.protein.faa"
+    mapping = mapdir / f"{species}.protein_to_gene.tsv"
+
+    for path in [fasta, mapping]:
+
+        if not path.is_file() or path.stat().st_size == 0:
+            raise SystemExit(f"Missing or empty input: {path}")
+
+
+#####  output files
+
+mapping_file = outdir / "protein_header_mapping.tsv"
+summary_file = outdir / "header_standardization_summary.tsv"
+
+global_ids = {}
+
+total_original = 0
+total_standardized = 0
+total_sanitized = 0
+
+
+#####  identifier sanitization
+
+def sanitize_id(protein_id):
+
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", protein_id)
+
+
+#####  process each proteome
+
+with mapping_file.open("w") as mapping_handle, summary_file.open("w") as summary_handle:
+
+    mapping_writer = csv.writer(mapping_handle, delimiter="\t", lineterminator="\n")
+
+    mapping_writer.writerow([
+        "Species",
+        "Species_prefix",
+        "Standardized_ID",
+        "Original_protein_ID",
+        "Original_gene_ID",
+        "Length_aa",
+        "Original_header"
+    ])
+
+    summary_writer = csv.writer(summary_handle, delimiter="\t", lineterminator="\n")
+
+    summary_writer.writerow([
+        "Species",
+        "Prefix",
+        "Original_proteins",
+        "Standardized_proteins",
+        "Sanitized_IDs",
+        "Duplicate_IDs",
+        "Sequence_changes",
+        "Status"
+    ])
+
+
+    for species, prefix in sorted(prefixes.items()):
+
+        print(f"\n{'=' * 65}")
+        print(species)
+        print("=" * 65)
+
+        infile = indir / f"{species}.longest.protein.faa"
+        outfile = outdir / f"{species}.standardized.protein.faa"
+        gene_map_file = mapdir / f"{species}.protein_to_gene.tsv"
+
+
+        #####  read protein-to-gene mapping
+
+        gene_map = {}
+
+        with gene_map_file.open() as handle:
+
+            reader = csv.DictReader(handle, delimiter="\t")
+
+            for row in reader:
+
+                if row["Mapping_status"] != "PASS":
+                    continue
+
+                protein_id = row["Protein_ID"]
+                gene_id = row["Gene_ID"]
+
+                if protein_id in gene_map and gene_map[protein_id] != gene_id:
+                    raise ValueError(f"Conflicting gene mapping: {protein_id}")
+
+                gene_map[protein_id] = gene_id
+
+
+        #####  read representative proteins
+
+        records = list(SeqIO.parse(infile, "fasta"))
+
+        if len(records) != expected_counts[species]:
+            raise ValueError(f"{species}: expected {expected_counts[species]} proteins, found {len(records)}")
+
+        if len({r.id for r in records}) != len(records):
+            raise ValueError(f"Duplicate original IDs: {species}")
+
+
+        #####  standardize headers
+
+        standardized = []
+        mapping_rows = []
+
+        n_sanitized = 0
+
+        for record in records:
+
+            original_id = record.id
+            original_header = record.description
+
+            if original_id not in gene_map:
+                raise ValueError(f"Missing gene mapping: {original_id}")
+
+            gene_id = gene_map[original_id]
+
+            # replace problematic characters
+            clean_id = sanitize_id(original_id)
+
+            if clean_id != original_id:
+                n_sanitized += 1
+
+            # add species-specific prefix
+            new_id = f"{prefix}__{clean_id}"
+
+            # verify standardized identifier
+            if not re.fullmatch(r"[A-Za-z0-9_.-]+", new_id):
+                raise ValueError(f"Invalid standardized ID: {new_id}")
+
+            # detect identifier collisions
+            if new_id in global_ids:
+                raise ValueError(f"Identifier collision: {new_id}\nPrevious: {global_ids[new_id]}\nCurrent: {original_id}")
+
+            global_ids[new_id] = original_id
+
+            # preserve amino acid sequence
+            new_record = SeqRecord(
+                record.seq,
+                id=new_id,
+                name=new_id,
+                description=""
+            )
+
+            standardized.append(new_record)
+
+            mapping_rows.append([
+                species,
+                prefix,
+                new_id,
+                original_id,
+                gene_id,
+                len(record.seq),
+                original_header
+            ])
+
+
+        #####  write standardized FASTA
+
+        SeqIO.write(standardized, outfile, "fasta")
+
+
+        #####  verify written FASTA
+
+        verified = list(SeqIO.parse(outfile, "fasta"))
+
+        if len(records) != len(verified):
+            raise ValueError(f"Protein count mismatch: {species}")
+
+        sequence_changes = sum(
+            original.seq != new.seq
+            for original, new in zip(records, verified)
+        )
+
+        if sequence_changes != 0:
+            raise ValueError(f"Sequence changes detected: {species}")
+
+        if [r.id for r in verified] != [r.id for r in standardized]:
+            raise ValueError(f"Header verification failed: {species}")
+
+        duplicate_ids = len(verified) - len({r.id for r in verified})
+
+        if duplicate_ids != 0:
+            raise ValueError(f"Duplicate standardized IDs: {species}")
+
+
+        #####  write mapping and summary
+
+        mapping_writer.writerows(mapping_rows)
+
+        summary_writer.writerow([
+            species,
+            prefix,
+            len(records),
+            len(verified),
+            n_sanitized,
+            duplicate_ids,
+            sequence_changes,
+            "PASS"
+        ])
+
+        mapping_handle.flush()
+        summary_handle.flush()
+
+        total_original += len(records)
+        total_standardized += len(verified)
+        total_sanitized += n_sanitized
+
+
+        #####  print species results
+
+        print(f"Original proteins:       {len(records)}")
+        print(f"Standardized proteins:   {len(verified)}")
+        print(f"Sanitized IDs:           {n_sanitized}")
+        print(f"Duplicate IDs:           {duplicate_ids}")
+        print(f"Sequence changes:        {sequence_changes}")
+        print("Status:                  PASS")
+
+        print("\nExample standardized headers:")
+
+        for record in verified[:3]:
+            print(f">{record.id}")
+
+
+#####  final validation
+
+assert total_original == total_standardized
+
+assert total_standardized == sum(expected_counts.values())
+
+assert len(global_ids) == total_standardized
+
+
+#####  final summary
+
+print("\n" + "=" * 65)
+print("HEADER STANDARDIZATION SUMMARY")
+print("=" * 65)
+
+print(f"Total species:               {len(prefixes)}")
+print(f"Original proteins:           {total_original:,}")
+print(f"Standardized proteins:       {total_standardized:,}")
+print(f"Sanitized identifiers:       {total_sanitized:,}")
+print(f"Unique protein identifiers:  {len(global_ids):,}")
+print("Duplicate identifiers:       0")
+print("Sequence changes:            0")
+
+print(f"\nOutput directory: {outdir}")
+print(f"Header mapping:   {mapping_file}")
+print(f"Summary table:    {summary_file}")
+
+PY
+```
+
+Next, let's get proteins from other snake species. Dr. Dylan DeBaun already created the longest isoform fasta file from these species. Let's just copy them over:
 ```sh
 cp /home/ddebaun/mendel-nas1/funann_leio/snake_proteomes/snakes_6sp.longest_isoform.faa /home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/proteomes
+``` 
+Now, let's standardize the fasta headers for these species:
+```sh
+conda activate funannotate
+
+python3 - <<'PY'
+from pathlib import Path
+from collections import Counter
+from Bio import SeqIO
+from Bio.SeqRecord import SeqRecord
+import csv
+import re
+
+
+#####  directories
+
+root = Path("/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/proteomes")
+
+infile = root / "snakes_6sp.longest_isoform.faa"
+outfile = root / "snakes_6sp.standardized.protein.faa"
+
+mapping_file = root / "snakes_6sp.header_mapping.tsv"
+summary_file = root / "snakes_6sp.header_standardization_summary.tsv"
+
+
+#####  species prefixes
+
+prefixes = {
+    "Notechis scutatus": "Nscu",
+    "Pseudonaja textilis": "Ptex",
+    "Thamnophis sirtalis": "Tsir",
+    "Pantherophis guttatus": "Pgut",
+    "Vipera berus": "Vber",
+    "Python bivittatus": "Pbiv"
+}
+
+
+#####  expected protein counts
+
+expected_counts = {
+    "Notechis scutatus": 18538,
+    "Pseudonaja textilis": 18458,
+    "Thamnophis sirtalis": 20250,
+    "Pantherophis guttatus": 20903,
+    "Vipera berus": 18732,
+    "Python bivittatus": 19475
+}
+
+
+#####  read input proteome
+
+if not infile.is_file() or infile.stat().st_size == 0:
+    raise SystemExit(f"Missing or empty input: {infile}")
+
+records = list(SeqIO.parse(infile, "fasta"))
+
+print(f"Input FASTA: {infile}")
+print(f"Original proteins: {len(records):,}")
+
+
+#####  standardize headers
+
+standardized = []
+mapping_rows = []
+
+counts = Counter()
+sanitized_counts = Counter()
+
+global_ids = {}
+
+
+for record in records:
+
+    original_id = record.id
+    original_header = record.description
+
+    # identify species from the terminal bracketed name
+    match = re.search(r"\[([^\[\]]+)\]\s*$", original_header)
+
+    if not match:
+        raise ValueError(f"Species not found: {original_header}")
+
+    species = match.group(1)
+
+    if species not in prefixes:
+        raise ValueError(f"Unexpected species: {species}")
+
+    prefix = prefixes[species]
+
+    # sanitize protein identifier
+    clean_id = re.sub(r"[^A-Za-z0-9_.-]", "_", original_id)
+
+    if clean_id != original_id:
+        sanitized_counts[species] += 1
+
+    # add species-specific prefix
+    new_id = f"{prefix}__{clean_id}"
+
+    # check identifier uniqueness
+    if new_id in global_ids:
+        raise ValueError(f"Identifier collision: {new_id}\nPrevious: {global_ids[new_id]}\nCurrent: {original_id}")
+
+    global_ids[new_id] = original_id
+
+    # preserve amino acid sequence
+    new_record = SeqRecord(record.seq, id=new_id, name=new_id, description="")
+
+    standardized.append(new_record)
+
+    mapping_rows.append([
+        species,
+        prefix,
+        new_id,
+        original_id,
+        len(record.seq),
+        original_header
+    ])
+
+    counts[species] += 1
+
+
+#####  validate species composition
+
+if dict(counts) != expected_counts:
+
+    print("\nUnexpected species counts:")
+
+    for species in prefixes:
+        print(f"{species:<30} Expected: {expected_counts[species]} Observed: {counts[species]}")
+
+    raise SystemExit("Protein count mismatch")
+
+
+#####  write standardized FASTA
+
+SeqIO.write(standardized, outfile, "fasta")
+
+
+#####  verify output FASTA
+
+verified = list(SeqIO.parse(outfile, "fasta"))
+
+assert len(verified) == len(records)
+assert len({r.id for r in verified}) == len(verified)
+
+sequence_changes = sum(
+    original.seq != new.seq
+    for original, new in zip(records, verified)
+)
+
+assert sequence_changes == 0, "Sequence changes detected"
+
+assert [r.id for r in verified] == [r.id for r in standardized]
+
+
+#####  write header mapping
+
+with mapping_file.open("w") as handle:
+
+    writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
+
+    writer.writerow([
+        "Species",
+        "Species_prefix",
+        "Standardized_ID",
+        "Original_protein_ID",
+        "Length_aa",
+        "Original_header"
+    ])
+
+    writer.writerows(mapping_rows)
+
+
+#####  write summary table
+
+with summary_file.open("w") as handle:
+
+    writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
+
+    writer.writerow([
+        "Species",
+        "Prefix",
+        "Original_proteins",
+        "Standardized_proteins",
+        "Sanitized_IDs",
+        "Duplicate_IDs",
+        "Sequence_changes",
+        "Status"
+    ])
+
+    for species in sorted(prefixes):
+
+        writer.writerow([
+            species.replace(" ", "_"),
+            prefixes[species],
+            counts[species],
+            counts[species],
+            sanitized_counts[species],
+            0,
+            0,
+            "PASS"
+        ])
+
+
+#####  print final summary
+
+print("\n" + "=" * 65)
+print("HEADER STANDARDIZATION SUMMARY")
+print("=" * 65)
+
+for species in sorted(prefixes):
+
+    print(f"{species:<30} {prefixes[species]:<6} {counts[species]:>8,} proteins")
+
+print("-" * 65)
+
+print(f"Total species:          {len(counts)}")
+print(f"Original proteins:      {len(records):,}")
+print(f"Standardized proteins:  {len(verified):,}")
+print(f"Sanitized IDs:          {sum(sanitized_counts.values()):,}")
+print(f"Unique protein IDs:     {len(global_ids):,}")
+print("Duplicate IDs:          0")
+print(f"Sequence changes:       {sequence_changes}")
+
+print("\nExample standardized headers:")
+
+for record in verified[:5]:
+    print(f">{record.id}")
+
+print(f"\nStandardized FASTA: {outfile}")
+print(f"Header mapping:     {mapping_file}")
+print(f"Summary table:      {summary_file}")
+
+PY
+```
+
+The output will be:
+```sh
+Notechis scutatus              Nscu     18,538 proteins
+Pantherophis guttatus          Pgut     20,903 proteins
+Pseudonaja textilis            Ptex     18,458 proteins
+Python bivittatus              Pbiv     19,475 proteins
+Thamnophis sirtalis            Tsir     20,250 proteins
+Vipera berus                   Vber     18,732 proteins
+```
+
+Now, let's concatenate the protein files from all species:
+```sh
+cd /home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/proteomes
+
+cat snakes_6sp.standardized.protein.faa \
+    additional_prot_standardized/*.standardized.protein.faa \
+    > snakes_14sp.protein_evidence.faa
+
+ls -lh snakes_14sp.protein_evidence.faa
+
+grep -c '^>' snakes_14sp.protein_evidence.faa
+```
+
+Okay, now, let's re-run the funannotate predict step. This uses a bunch of modified parameters. Also, we are using an explicitly new output directory `/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/funannotate_v2`. We are explicitly supplying all the necessary files from the v1 run to this script, including the PASA and StringTie outputs and transcript alignments. This version also takes protein evidence.
+```sh
+#!/bin/bash
+#SBATCH --job-name=funannotate_predict_v2
+#SBATCH --nodes=1
+#SBATCH --partition=compute
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=350G
+#SBATCH --time=3-00:00:00
+#SBATCH --mail-type=ALL
+#SBATCH --mail-user=yshin@amnh.org
+#SBATCH --output=/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/scripts/outfiles/slurm-%x_%j.out
+#SBATCH --error=/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/scripts/outfiles/slurm-%x_%j.err
+
+
+# ===================================================================================================================================================================
+# funannotate predict
+#
+# GlimmerHMM is disabled because the previous run produced 431,192 GlimmerHMM predictions, causing an excessively large EVM input and contributing to an OOM failure
+#
+# [MODIFICATIONS FROM RUN 1]]
+# 1) Disabled SNAP because the previous run produced suspect predictions
+# 2) Supplied a RNA bam file to help improve the predictions (running GeneMark-ET mode)
+# 3) Supplied protein evidence generated by concatenating RefSeq proteins from other snake species (--protein_evidence)
+# 4) Increased the maximum intron length to 500,000 (--max_intronlen)
+# ===================================================================================================================================================================
+
+# activate environment
+source ~/.bash_profile
+conda activate funannotate
+
+set -euo pipefail
+
+# avoid system library conflicts
+export LD_LIBRARY_PATH="${CONDA_PREFIX}/lib:${LD_LIBRARY_PATH:-}"
+
+# funannotate databases and external tools
+export FUNANNOTATE_DB="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/funannotate_db"
+export GENEMARK_PATH="/home/yshin/mendel-nas1/gmes_linux_64/gmes_linux_64_4"
+export PATH="${GENEMARK_PATH}:${PATH}"
+export EGGNOG_DATA_DIR="/home/yshin/mendel-nas1/eggnog_db"
+
+# temporary directory
+export TMPDIR="/tmp/yshin_fun_${SLURM_JOB_ID}"
+export TEMP="${TMPDIR}"
+export TMP="${TMPDIR}"
+
+mkdir -p "${TMPDIR}"
+trap 'rm -rf "${TMPDIR}"' EXIT
+
+
+### set paths for input and output
+# input genome
+genome="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/soft_masked/Gloydius_ussuriensis_EarlGrey/Gloydius_ussuriensis_summaryFiles/Gloydius_ussuriensis.softmasked.fasta"
+
+# output directory
+outdir="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/funannotate_v2"
+mkdir -p ${outdir}
+
+# RNA bam file
+rna_bam="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/funannotate/training/hisat2.coordSorted.bam"
+
+# existing transcript evidence
+training="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/funannotate/training"
+
+pasa_gff="${training}/funannotate_train.pasa.gff3"
+stringtie="${training}/funannotate_train.stringtie.gtf"
+transcript_alignments="${training}/transcript.alignments.gff3"
+
+# uniprot-sprot protein evidence
+uniprot_sprot="${FUNANNOTATE_DB}/uniprot_sprot.fasta"
+
+# additional snake protein evidence
+snake_prot="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/proteomes/snakes_14sp.protein_evidence.faa"
+
+# run funannotate predict
+echo
+echo "============================================================"
+echo "Starting funannotate predict"
+echo "GlimmerHMM weight = 0 (disabled)"
+echo "SNAP weight = 0 (disabled)"
+echo "Disabled because prelim runs produced suspect predictions"
+echo "============================================================"
+echo
+
+funannotate predict \
+    -i "${genome}" \
+    -o "${outdir}" \
+    --species "Gloydius ussuriensis" \
+    --isolate AMNH_21010 \
+    --busco_db tetrapoda \
+    --organism other \
+    --busco_seed_species Taeniopygia_guttata \
+    --genemark_mode ET \
+    --rna_bam "${rna_bam}" \
+    --pasa_gff "${pasa_gff}" \
+    --stringtie "${stringtie}" \
+    --transcript_alignments "${transcript_alignments}" \
+    --protein_evidence "${uniprot_sprot}" "${snake_prot}" \
+    --max_intronlen 500000 \
+    --p2g_pident 50 \
+    --repeats2evm \
+    --weights glimmerhmm:0 snap:0 \
+    --cpus "${SLURM_CPUS_PER_TASK}"
+
+# print when finished
+echo
+echo "============================================================"
+echo "funannotate predict completed successfully"
+echo "End time: $(date)"
+echo "============================================================"
 ``` 
