@@ -14,6 +14,7 @@ __Note:__ I created this documentation in the hopes that my friends and future R
 6. __[Scaffolding through Hi-C data incorporation](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/06_Scaffolding.md#6-scaffolding-through-hi-c-data-incorporation)__
 7. __[Telomere identification](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/07_Telomere.md#7-telomere-identification)__
 8. __[Genome annotation](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/08_Annotation.md#8-genome-annotation)__
+   - [Miscellaneous notes on the `funannotate predict` step](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/MISC_Annotation.md#miscellaneous-notes-for-funannotate-gene-prediction)
 9. __[Curation of annotated toxin genes](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/09_ToxinAnnotationEval.md#9-post-hi-c-finalizing-toxin-gene-annotation)__
 10. __[Toxin gene microsynteny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/10_ToxinGeneAnalyses.md#10-toxin-gene-evolution)__
 11. __[Toxin gene phylogeny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/11_ToxinPhylogeny.md#11-toxin-gene-phylogeny)__

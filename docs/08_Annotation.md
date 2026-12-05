@@ -969,6 +969,8 @@ echo "funannotate predict completed successfully"
 echo "End time: $(date)"
 echo "============================================================"
 ```
+__NOTE:__ See this updated documentation for this step: [Updated predict step script](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/MISC_Annotation.md#miscellaneous-notes-for-funannotate-gene-prediction)
+
 
 ####  funannotate step 3: Update
 ```sh
