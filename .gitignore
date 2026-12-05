@@ -16,6 +16,7 @@
 /inputs/
 #/docs/etc/
 /docs/doc_archive/
+/docs/08b_Annotation_BRAKER3.md
 
 /Shell/unused
 /R/Rplots/*.tsv
