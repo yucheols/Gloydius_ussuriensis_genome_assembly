@@ -417,6 +417,26 @@ echo "End time: $(date)"
 echo "============================================================"
 ```
 
+Once this finishes running, inspect the outputs:
+```sh
+OUT="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/proteomes/compleasm"
+
+column -t -s $'\t' "${OUT}/compleasm_proteome_summary_ranked.tsv"
+cat "${OUT}/failed_proteomes.txt"
+```
+This should look like this:
+```sh
+| Species | Complete | Duplicated | Fragmented | Missing |
+|---|---:|---:|---:|---:|
+| *C. tigris* | 93.79% | 57.50% | 1.16% | 5.05% |
+| *C. viridis* | 92.64% | 55.21% | 1.11% | 6.24% |
+| *G. shedaoensis* | 90.19% | 10.12% | 1.95% | 7.86% |
+| *P. mucrosquamatus* | 89.15% | 20.06% | 3.86% | 7.00% |
+| *T. albolabris* | 88.25% | 9.35% | 2.09% | 9.66% |
+| *C. gasperettii* | 86.79% | 21.53% | 3.86% | 9.35% |
+| *C. adamanteus* | 76.15% | 8.25% | 9.37% | 14.48% |
+| *D. acutus* | 74.88% | 7.68% | 7.58% | 17.54% |
+```
 
 ...Also let's get proteins from other snake species. Dylan already created the longest isoform fasta file from these species. Let's just copy them over:
 ```sh
