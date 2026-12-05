@@ -425,7 +425,6 @@ column -t -s $'\t' "${OUT}/compleasm_proteome_summary_ranked.tsv"
 cat "${OUT}/failed_proteomes.txt"
 ```
 This should look like this:
-```sh
 | Species | Complete | Duplicated | Fragmented | Missing |
 |---|---:|---:|---:|---:|
 | *C. tigris* | 93.79% | 57.50% | 1.16% | 5.05% |
@@ -436,7 +435,7 @@ This should look like this:
 | *C. gasperettii* | 86.79% | 21.53% | 3.86% | 9.35% |
 | *C. adamanteus* | 76.15% | 8.25% | 9.37% | 14.48% |
 | *D. acutus* | 74.88% | 7.68% | 7.58% | 17.54% |
-```
+
 Now, let's extract the longest isoforms from these proteomes. Because these proteomes are derived from genomes that were annotated using different pipelines, we will have to use different strategies for each one. For RefSeq annotated genomes, we can just use the RefSeq feature table to identify the genes. For other non-RefSeq genomes, we can use GFF3 annotations to establish gene–transcript–CDS relationships through their parent attributes.
 
 We will also establish some filtering rules too.
@@ -1115,7 +1114,6 @@ PY
 ```
 
 The output of this should look like this:
-```sh
 | Species | Genes before filtering | Genes lost | Percentage lost |
 |---|---:|---:|---:|
 | *C. gasperettii* | 26,947 | 847 | 3.14% |
@@ -1126,7 +1124,7 @@ The output of this should look like this:
 | *G. shedaoensis* | 19,943 | 141 | 0.71% |
 | *P. mucrosquamatus* | 20,508 | 450 | 2.19% |
 | *T. albolabris* | 21,048 | 0 | 0% |
-```
+
 
 Now, let's re-run compleasm on these longest isoforms:
 ```sh
@@ -1444,7 +1442,6 @@ column -t -s $'\t' "${ROOT}/compleasm_longest/compleasm_proteome_summary_ranked.
 cat "${ROOT}/compleasm_longest/failed_proteomes.txt"
 ```
 
-```sh
 | Species | Proteins | Complete | Single-copy | Duplicated | Fragmented | Missing |
 |---|---:|---:|---:|---:|---:|---:|
 | *C. tigris* | 19,449 | 92.78% | 81.68% | 11.10% | 1.32% | 5.90% |
@@ -1455,7 +1452,7 @@ cat "${ROOT}/compleasm_longest/failed_proteomes.txt"
 | *C. gasperettii* | 26,100 | 85.29% | 76.36% | 8.92% | 3.82% | 10.89% |
 | *C. adamanteus* | 21,841 | 76.15% | 67.90% | 8.25% | 9.37% | 14.48% |
 | *D. acutus* | 24,402 | 74.88% | 67.20% | 7.68% | 7.58% | 17.54% |
-```
+
  
 Now, let's standardize the fasta headers. The script below will:
  - Process all eight representative proteomes.
