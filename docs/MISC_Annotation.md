@@ -416,3 +416,9 @@ echo "compleasm proteome assessment completed"
 echo "End time: $(date)"
 echo "============================================================"
 ```
+
+
+...Also let's get proteins from other snake species. Dylan already created the longest isoform fasta file from these species. Let's just copy them over:
+```sh
+cp /home/ddebaun/mendel-nas1/funann_leio/snake_proteomes/snakes_6sp.longest_isoform.faa /home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/proteomes
+``` 
