@@ -1,5 +1,5 @@
-## Miscellaneous notes for funannotate gene prediction
-After running funannotate from top to bottom, I realized some potential mistakes I've made in my initial run. For example, SNAP used in the "predict" step predicted biologically unrealistic number of proteins, and I also realized that I ran GeneMark with 
+## Re-running funannotate gene prediction with modified parameters and supplied protein evidence
+After running funannotate from top to bottom, I checked the protein BUSCO score for the G. ussuriensis. I realized some potential mistakes I've made in my initial run. For example, SNAP used in the "predict" step predicted biologically unrealistic number of proteins, and I also realized that I ran GeneMark with 
 
 
 First, let's create a directory to put the comparison proteomes in:
@@ -1535,16 +1535,25 @@ global_ids = {}
 total_original = 0
 total_standardized = 0
 total_sanitized = 0
+total_double_underscore = 0
+total_sequence_changes = 0
 
 
 #####  identifier sanitization
 
 def sanitize_id(protein_id):
 
-    return re.sub(r"[^A-Za-z0-9_.-]", "_", protein_id)
+    # replace consecutive non-alphanumeric characters with one underscore
+    clean_id = re.sub(r"[^A-Za-z0-9]+", "_", protein_id).strip("_")
+
+    if not clean_id:
+        raise ValueError(f"Empty sanitized ID: {protein_id}")
+
+    return clean_id
 
 
 #####  process each proteome
+# overwrite existing output files without creating backups
 
 with mapping_file.open("w") as mapping_handle, summary_file.open("w") as summary_handle:
 
@@ -1569,6 +1578,7 @@ with mapping_file.open("w") as mapping_handle, summary_file.open("w") as summary
         "Standardized_proteins",
         "Sanitized_IDs",
         "Duplicate_IDs",
+        "Double_underscore_IDs",
         "Sequence_changes",
         "Status"
     ])
@@ -1641,14 +1651,17 @@ with mapping_file.open("w") as mapping_handle, summary_file.open("w") as summary
             if clean_id != original_id:
                 n_sanitized += 1
 
-            # add species-specific prefix
-            new_id = f"{prefix}__{clean_id}"
+            # add species-specific prefix using a single underscore
+            new_id = f"{prefix}_{clean_id}"
 
-            # verify standardized identifier
-            if not re.fullmatch(r"[A-Za-z0-9_.-]+", new_id):
+            # verify compatibility with funannotate filename parsing
+            if "__" in new_id:
+                raise ValueError(f"Double underscore detected: {new_id}")
+
+            if not re.fullmatch(r"[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*", new_id):
                 raise ValueError(f"Invalid standardized ID: {new_id}")
 
-            # detect identifier collisions
+            # detect identifier collisions across all eight proteomes
             if new_id in global_ids:
                 raise ValueError(f"Identifier collision: {new_id}\nPrevious: {global_ids[new_id]}\nCurrent: {original_id}")
 
@@ -1676,6 +1689,7 @@ with mapping_file.open("w") as mapping_handle, summary_file.open("w") as summary
 
 
         #####  write standardized FASTA
+        # overwrite existing FASTA without creating backups
 
         SeqIO.write(standardized, outfile, "fasta")
 
@@ -1703,6 +1717,14 @@ with mapping_file.open("w") as mapping_handle, summary_file.open("w") as summary
         if duplicate_ids != 0:
             raise ValueError(f"Duplicate standardized IDs: {species}")
 
+        double_underscore_ids = sum("__" in r.id for r in verified)
+
+        if double_underscore_ids != 0:
+            raise ValueError(f"Double underscores detected: {species}")
+
+        if not all(re.fullmatch(r"[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*", r.id) for r in verified):
+            raise ValueError(f"Invalid standardized identifiers: {species}")
+
 
         #####  write mapping and summary
 
@@ -1715,6 +1737,7 @@ with mapping_file.open("w") as mapping_handle, summary_file.open("w") as summary
             len(verified),
             n_sanitized,
             duplicate_ids,
+            double_underscore_ids,
             sequence_changes,
             "PASS"
         ])
@@ -1725,14 +1748,17 @@ with mapping_file.open("w") as mapping_handle, summary_file.open("w") as summary
         total_original += len(records)
         total_standardized += len(verified)
         total_sanitized += n_sanitized
+        total_double_underscore += double_underscore_ids
+        total_sequence_changes += sequence_changes
 
 
         #####  print species results
 
-        print(f"Original proteins:       {len(records)}")
-        print(f"Standardized proteins:   {len(verified)}")
-        print(f"Sanitized IDs:           {n_sanitized}")
+        print(f"Original proteins:       {len(records):,}")
+        print(f"Standardized proteins:   {len(verified):,}")
+        print(f"Sanitized IDs:           {n_sanitized:,}")
         print(f"Duplicate IDs:           {duplicate_ids}")
+        print(f"Double underscore IDs:   {double_underscore_ids}")
         print(f"Sequence changes:        {sequence_changes}")
         print("Status:                  PASS")
 
@@ -1744,11 +1770,19 @@ with mapping_file.open("w") as mapping_handle, summary_file.open("w") as summary
 
 #####  final validation
 
-assert total_original == total_standardized
+assert total_original == total_standardized, "Protein count mismatch"
 
-assert total_standardized == sum(expected_counts.values())
+assert total_standardized == sum(expected_counts.values()), "Unexpected total protein count"
 
-assert len(global_ids) == total_standardized
+assert len(global_ids) == total_standardized, "Duplicate identifiers detected"
+
+assert total_double_underscore == 0, "Double underscores detected"
+
+assert total_sequence_changes == 0, "Sequence changes detected"
+
+assert all("__" not in protein_id for protein_id in global_ids)
+
+assert all(re.fullmatch(r"[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*", protein_id) for protein_id in global_ids)
 
 
 #####  final summary
@@ -1763,11 +1797,14 @@ print(f"Standardized proteins:       {total_standardized:,}")
 print(f"Sanitized identifiers:       {total_sanitized:,}")
 print(f"Unique protein identifiers:  {len(global_ids):,}")
 print("Duplicate identifiers:       0")
-print("Sequence changes:            0")
+print(f"Double underscore IDs:       {total_double_underscore}")
+print(f"Sequence changes:            {total_sequence_changes}")
 
 print(f"\nOutput directory: {outdir}")
 print(f"Header mapping:   {mapping_file}")
 print(f"Summary table:    {summary_file}")
+
+print("\nHeader standardization completed successfully.")
 
 PY
 ```
@@ -1865,13 +1902,24 @@ for record in records:
     prefix = prefixes[species]
 
     # sanitize protein identifier
-    clean_id = re.sub(r"[^A-Za-z0-9_.-]", "_", original_id)
+    # replace consecutive non-alphanumeric characters with one underscore
+    clean_id = re.sub(r"[^A-Za-z0-9]+", "_", original_id).strip("_")
+
+    if not clean_id:
+        raise ValueError(f"Empty sanitized ID: {original_id}")
 
     if clean_id != original_id:
         sanitized_counts[species] += 1
 
-    # add species-specific prefix
-    new_id = f"{prefix}__{clean_id}"
+    # add species-specific prefix using a single underscore
+    new_id = f"{prefix}_{clean_id}"
+
+    # verify compatibility with funannotate filename parsing
+    if "__" in new_id:
+        raise ValueError(f"Double underscore detected: {new_id}")
+
+    if not re.fullmatch(r"[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*", new_id):
+        raise ValueError(f"Invalid standardized ID: {new_id}")
 
     # check identifier uniqueness
     if new_id in global_ids:
@@ -1909,6 +1957,7 @@ if dict(counts) != expected_counts:
 
 
 #####  write standardized FASTA
+# overwrite existing output without creating backups
 
 SeqIO.write(standardized, outfile, "fasta")
 
@@ -1917,20 +1966,27 @@ SeqIO.write(standardized, outfile, "fasta")
 
 verified = list(SeqIO.parse(outfile, "fasta"))
 
-assert len(verified) == len(records)
-assert len({r.id for r in verified}) == len(verified)
+assert len(verified) == len(records), "Protein count mismatch"
+assert len({r.id for r in verified}) == len(verified), "Duplicate identifiers detected"
 
 sequence_changes = sum(
     original.seq != new.seq
     for original, new in zip(records, verified)
 )
 
+double_underscore_ids = sum("__" in r.id for r in verified)
+
 assert sequence_changes == 0, "Sequence changes detected"
+
+assert double_underscore_ids == 0, "Double underscores detected"
+
+assert all(re.fullmatch(r"[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*", r.id) for r in verified)
 
 assert [r.id for r in verified] == [r.id for r in standardized]
 
 
 #####  write header mapping
+# overwrite existing mapping table
 
 with mapping_file.open("w") as handle:
 
@@ -1949,6 +2005,7 @@ with mapping_file.open("w") as handle:
 
 
 #####  write summary table
+# overwrite existing summary table
 
 with summary_file.open("w") as handle:
 
@@ -1961,6 +2018,7 @@ with summary_file.open("w") as handle:
         "Standardized_proteins",
         "Sanitized_IDs",
         "Duplicate_IDs",
+        "Double_underscore_IDs",
         "Sequence_changes",
         "Status"
     ])
@@ -1973,6 +2031,7 @@ with summary_file.open("w") as handle:
             counts[species],
             counts[species],
             sanitized_counts[species],
+            0,
             0,
             0,
             "PASS"
@@ -1997,6 +2056,7 @@ print(f"Standardized proteins:  {len(verified):,}")
 print(f"Sanitized IDs:          {sum(sanitized_counts.values()):,}")
 print(f"Unique protein IDs:     {len(global_ids):,}")
 print("Duplicate IDs:          0")
+print(f"Double underscore IDs:  {double_underscore_ids}")
 print(f"Sequence changes:       {sequence_changes}")
 
 print("\nExample standardized headers:")
@@ -2007,6 +2067,8 @@ for record in verified[:5]:
 print(f"\nStandardized FASTA: {outfile}")
 print(f"Header mapping:     {mapping_file}")
 print(f"Summary table:      {summary_file}")
+
+print("\nHeader standardization completed successfully.")
 
 PY
 ```
