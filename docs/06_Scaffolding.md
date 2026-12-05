@@ -199,7 +199,7 @@ The above script has the following steps:
   9) samtools index indexes the duplicate-marked BAM
   10) samtools flagstat summarizes the final duplicate-marked BAM
 
-### Scaffolding with YaHS
+### Scaffolding with `YaHS`
 After mapping is done, run scaffolding with YaHS. YaHS takes optional arguments, a contig fasta file (i.e., draft genome), and one of several possible Hi-C input format (e.g., bed, bam, pa5, bin).
 
 ```sh
@@ -259,7 +259,7 @@ This will show that there are 9 very large scaffolds (57–341 Mb), several medi
 
 To see if these scaffolds are correctly oriented and joined, we need to look at the Hi-C contact map.
 
-### Hi-C contact map visualization with Juicer/Juicer Tools
+### Hi-C contact map visualization with `Juicer`/`Juicer Tools`
 Juicer is already installed together with YaHS. Also install Juicer Tools.
 ```
 # in the scaffolding conda env

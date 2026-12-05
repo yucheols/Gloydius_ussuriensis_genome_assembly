@@ -1,4 +1,4 @@
-## 7) Telomere identification
+## 7) Telomere identification using `tidk`
 Setup a conda env for tidk:
 ```sh
 conda create -n tidk

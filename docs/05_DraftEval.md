@@ -1,5 +1,5 @@
 ## 5) Draft assembly evaluation 
-### Genome completeness using BUSCO
+### Genome completeness using `BUSCO`
 Now let's assess the completeness of our draft assembly output from hifiasm. BUSCO (Benchmarking Universal Single-Copy Orthologs) is a common metric to assess genome completeness. It uses a lineage-specific dataset to search for the presence/absence of highly conserved genes for that lineage in your genome assembly. We will use *compleasm* (https://github.com/huangnengCSU/compleasm) to assess genome completeness. This provides a faster alternative to the regular BUSCO package for large genome assemblies.
 
 First, create a conda environment for *compleasm* and install the package:
@@ -92,7 +92,7 @@ ggplot(compl_res, aes(x = 2, y = percentage, fill = category)) +
 ggsave('Rplots/compleasm_result.png', width = 21, height = 20, dpi = 800, units = 'cm')
 ```
 ----------------------------------------------------------------------------------------------------
-### Genome assembly stats with QUAST
+### Genome assembly stats with `QUAST`
 QUAST is a quality assessment tool for genome assemblies. Installing QUAST in the "genome_assembly" conda environment is not possible because of python version clashes - we need to create a separate conda environment for this package.
 
 Install QUAST:
@@ -132,7 +132,7 @@ mkdir -p ${out_dir}
 quast.py -t ${SLURM_CPUS_PER_TASK} ${path_to_asm}/Gloydius_ussuriensis_AMNH_21010_noMito.fa -o ${out_dir} 
 ```
 ----------------------------------------------------------------------------------------------------
-### *k*-mer based assembly evaluation with Merqury
+### *k*-mer based assembly evaluation with `Merqury`
 Let's use Merqury as another assembly evaluation tool. Similar to jellyfish, this one is also based on *k*-mers. But unlike jellyfish we ran above (which was on raw read fastq), we are running merqury on the assembly. Basically, jellyfish just counts *k*-mers from on your reads. On the other hand, merqury is a framework to evaluate assemblies based on *k*-mer comparisons. It basically compares the assembly to reads. In other words, it checks whether the assembly faithfully represent the sequences that exist in the reads, using *k*-mers as evidence. It does so by computing assembly QV (sequence accuracy), *k*-mer completeness, etc. 
 
 The genome size estimate based on jellyfish was 1.18Gb, but the size estimate from QUAST was 1.59Gb.

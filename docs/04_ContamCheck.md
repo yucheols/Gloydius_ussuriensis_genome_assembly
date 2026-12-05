@@ -26,7 +26,7 @@ cat preclean_stats.txt
 We can see that there are 140 contigs total.
 
 ----------------------------------------------------------------------------------------------------
-### Screening for potential non-vertebrate contaminants using blobtools
+### Screening for potential non-vertebrate contaminants using `blobtools`
 We will use blobtools to identify potential non-vertebrate (e.g., microbial) contaminants. To run blobtools, we need the following:
   - nodes.dmp and names.dmp files from NCBI taxdump
   - .bam file output from minimap2 and samtools

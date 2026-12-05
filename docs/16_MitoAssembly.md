@@ -1,5 +1,5 @@
 ## 16) Mitogenome assembly
-### "Manual" annotation with MITOS2
+### "Manual" annotation with `MITOS2`
 Running mitofifi will automatically give you the annotated mitogenome. This is an alternative method for annotating the mitogenome that is more time consuming (but I guess it is still valuabe for the purpose of learning). 
 
 In the "Contamination screening" section above, we identified and stored the mitochondrial contig into a separate fasta file containing a single copy mitogenome ("mito_singlecopy.fa"). Now let's annotate this file.
@@ -176,7 +176,7 @@ seqkit stats mito_part*
 scp this folder to our local device and run blast on each of them. The results will show that they all match our *G. ussuriensis* reference mitogenome with > 99% percent identity with 100% query cover. This confirms that mitogenomes were stitched four times on to the contig ptg000073c. This likely happened because the assembler failed to recognize the circular nature of the mitogenome.
 
 ----------------------------------------------------------------------------------------------------
-### Manual curation of the mitogenome assembled from MitoHiFi
+### Manual curation of the mitogenome assembled from `MitoHiFi`
 I inspected the mitogenome assembled from MitoHiFi in Geneious after first downloading it to a local directory. The mitogenome was missing annotations for the two D-loops and origin of replication. In addition, the cytb annotation was truncated to 741 bp rather than the expected complete cytb length of 1114 bp. 
 
 To resolve these issues, I aligned this mitogenome to a conspecific reference mitogenome available in GenBank (accession NC_026553) by running MAFFT in default settings in Geneious. Based on this alignment, I manually added annotations for the two D-loops and replication origin. I also manually extended the cytb annotation so that it has a correct full-length CDS. I then named this file as "AMNH_21010_Ref"

@@ -167,7 +167,7 @@ The MultiQC output gives a single, neatly organized .html file:
 ![alt text](etc/multiqc_out.PNG)
 
 ----------------------------------------------------------------------------------------------------
-### (Pre-Hi-C) RNA alignment to draft using HiSat2
+### (Pre-Hi-C) RNA alignment to draft using `HiSat2`
 Now that we have our RNA-seq reads trimmed of adapter sequences and QCed, we can go ahead and align these reads to our draft genome to obtain mapping quality, etc. 
 
 Let's create a conda environment for HiSat2 and install the package in it:
@@ -291,7 +291,7 @@ We can open up the log files to check the overall alignment rate per tissue type
   - Skin: 85.89%
 
 ----------------------------------------------------------------------------------------------------
-### (Pre-Hi-C) Draft-guided transcriptome assembly using StringTie
+### (Pre-Hi-C) Draft-guided transcriptome assembly using `StringTie`
 Now. let's use StringTie to conduct transcriptome assembly guided by the draft genome. Let's create a conda environment for StringTie and install the package:
 ```
 conda create -n stringtie -c bioconda stringtie
@@ -569,7 +569,7 @@ multiqc postrrim_qc_fastqc \
 ```
 
 ----------------------------------------------------------------------------------------------------
-### (Post-Hi-C) Repeat masking (soft masking) using Earl Grey
+### (Post-Hi-C) Repeat masking (soft masking) using `Earl Grey`
 Before moving on to final annotation, it is necessary to annotate the repeats and soft mask the genome. We can do this using the Earl Grey pipeline (https://github.com/TobyBaril/EarlGrey), which is a fully-automated pipeline for transposable element (TE)/repeat annotation.
 
 Let's start by creating a separate conda environment and install Earl Grey: 
@@ -622,7 +622,7 @@ find "$outdir" -maxdepth 3 -type f | head -n 50
 echo "Done: $(date)"
 ```
 ----------------------------------------------------------------------------------------------------
-### (Post-Hi-C) Annotation using funannotate
+### (Post-Hi-C) Annotation using `funannotate`
 The general annotation workflow is as follows:
 ```
 1. funannotate train: organ tissue RNA-seq data + publicly available venom gland RNA-seq data
@@ -646,7 +646,7 @@ conda activate funannotate
 conda install bioconda::gffread
 ```
 
-####  Setup funannotate 1: GeneMark
+####  Setup funannotate 1: `GeneMark`
 funannotate also requires an initial database setup step. Run setup as below:
 ```sh
 # create db path
@@ -708,7 +708,7 @@ funannotate check --show-versions
 ```
 Now you shouldn't see the GeneMark error.
 
-####  Setup funannotate 2: eggNOG-mapper
+####  Setup funannotate 2: `eggNOG-mapper`
 ```
 # in the funannotate conda env 
 conda install -c conda-forge -c bioconda eggnog-mapper
@@ -735,7 +735,7 @@ which emapper.py
 emapper.py --version
 ```
 
-####  Setup funannotate 3: SignalP
+####  Setup funannotate 3: `SignalP`
 Install signalp from the software website and scp it to Mendel. After that:
 ```
 # make install directory
@@ -781,7 +781,7 @@ ls -lh \
 /home/yshin/mendel-nas1/miniconda3/envs/funannotate/lib/python3.8/site-packages/signalp/model_weights/
 ```
 
-####  Install InterProScan
+####  Install `InterProScan`
 First, create a new directory to store interproscan
 ```sh
 cd /home/yshin/mendel-nas1
@@ -819,7 +819,7 @@ perl -version | head
 echo "$JAVA_HOME"
 ```
 
-####  funannotate step 1: Train
+####  funannotate step 1: `train`
 Run with the script below.
 ```sh
 #!/bin/bash
@@ -885,7 +885,7 @@ funannotate train -i ${genome} -o ${outdir} \
     --no_trimmomatic
 ```
 
-####  funannotate step 2: Predict
+####  funannotate step 2: `predict`
 ```sh
 #!/bin/bash
 #!/bin/bash
@@ -972,7 +972,7 @@ echo "============================================================"
 __NOTE:__ See this updated documentation for this step: [Updated predict step script](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/NOTE_funannotate_predict_v2.md#re-running-funannotate-gene-prediction-with-modified-parameters-and-supplied-protein-evidence)
 
 
-####  funannotate step 3: Update
+####  funannotate step 3: `update`
 ```sh
 #!/bin/bash
 #SBATCH --job-name funannotate_update
@@ -1016,7 +1016,7 @@ outdir="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation
 funannotate update -i ${outdir} --cpus $SLURM_CPUS_PER_TASK
 ```
 
-####  funannotate step 4: InterProScan
+####  funannotate step 4: `InterProScan`
 Run interproscan through "funannotate iprscan" using the script below:
 ```sh
 #!/bin/bash
@@ -1091,7 +1091,7 @@ echo "Finished: $(date)"
 echo "============================================================"
 ```
 
-####  funannotate step 5: Annotate 
+####  funannotate step 5: `annotate` 
 Using the outputs from "funannotate predict" and interproscan runs, now run funannotate annotate step:
 ```sh
 #!/bin/bash
@@ -1218,8 +1218,7 @@ conda create -n compleasm_v0.2.9 \
 ```
 
 ----------------------------------------------------------------------------------------------------
-### (Post-Hi-C) Toxin gene annotation using ToxCodAn-Genome
-Snake toxin gene annotation can be tricky. [...]
+### (Post-Hi-C) Toxin gene annotation using `ToxCodAn-Genome`
 
 Install ToxCodAn-Genome and its dependencies.
 ```sh
@@ -1504,5 +1503,3 @@ Rscript \
   -i /home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/toxin_gene_annotation_RNAdata_added/SRR35908235_ToxCodAn-Genome/toxin_annotation.tsv \
   -o /home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/toxin_gene_annotation_RNAdata_added/SRR35908235_ToxCodAn-Genome/plots/Gloydius_ussuriensis_toxin_annotation
 ```
-
-### (Post-Hi-C) Finalizing non-toxin gene annotation

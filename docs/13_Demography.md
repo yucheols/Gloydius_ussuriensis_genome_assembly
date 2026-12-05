@@ -1,4 +1,4 @@
-# 13) Demographic history using PSMC
+# 13) Demographic history using `PSMC`
 We will use PSMC to infer the demographic history of *G. ussuriensis.* Our reference individual (AMNH 21010) has both chromosome-level assembly and Illumina reads. PSMC requires a whole-genome diploid consensus sequence from one individual as an input. The assembly fasta largely represents one sequence state at heterozygous sites. PSMC needs the spatial pattern of heterozygous versus homozygous regions along the genome. This is where the Illumina reads from the same individual is useful. By mapping the Illumina WGS reads back to the reference assembly, we can identify homozygous vs heterozygous sites, and from there we can construct the diploid consensus needed for PSMC.
 
 ### Step 1: Setup
@@ -728,7 +728,7 @@ Heterozygous-bin frac:  0.240263 (24.026%)
 ```
 Therefore, after repeat masking you still have 8,200,558 callable 100-bp bins, corresponding to roughly 820 Mb of usable PSMC sequence.
 
-### Step 5: Run PSMC
+### Step 5: Run `PSMC`
 ```sh
 #!/bin/bash
 #SBATCH --job-name=psmc
@@ -1225,7 +1225,7 @@ This should print 101.
 __Important note:__ The output of our run above is "good enough" in a sense that they converged. However, there are imporant considerations to be made on parameterization. See this extended note on parameter testing and reruns: [PSMC parameter sensitivity test](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/NOTE_PSMC_SensitivityTest.md#psmc-parameter-sensitivity-test)
 
 
-### Step 7: Plot PSMC curves
+### Step 7: Plot `PSMC` curves
 We will first use the built-in "psmc_plot.pl" script to generate scales psmc datasets, and then generate a publication-ready plot in R.
 ```sh
 # cd into plotting dir

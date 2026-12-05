@@ -153,7 +153,7 @@ conda create -n synteny_qc \
     mummer4
 ```
 
-##### GENESPACE env
+##### `GENESPACE` env
 __NOTE:__ OrthoFinder v3 and above are NOT compatible with GENESPACE. The version used here is v2.5.5.
 ```sh
 conda create -n genespace \
@@ -822,7 +822,7 @@ Some comparison taxa had protein fasta already downloaded alongside the genome f
 synteny_prep_protein.sh
 ```
 
-### Step 6: Prepare GENESPACE inputs
+### Step 6: Prepare `GENESPACE` inputs
 Some assemblies already only have chromosome-scale sequences, whereas some contain numerous unplaced scaffolds. Therefore, let's generate a chromosome manifest file to make input prep easier. Run the Python script below:
 ```sh
 # activate conda env
@@ -874,7 +874,7 @@ In more detail, this script does the following:
     - Performs QC checks for: duplicate locus IDs, surviving explicit W chromosomes, BED/peptide count mismatches, BED/peptide ID mismatches, invalid protein characters, unmapped or ambiguous protein mappings
     - Writes a final per-species summary
 
-### Step 7: Run GENESPACE
+### Step 7: Run `GENESPACE`
 First, let's check whether the required packages are installed:
 ```sh
 conda activate genespace
