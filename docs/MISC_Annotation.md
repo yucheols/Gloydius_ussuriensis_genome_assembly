@@ -12,20 +12,21 @@ mkdir -p ${proteome_path} ${additional_prot_path}
 cd ${additional_prot_path}
 ```
 
-For C. adamanteus, C. viridis and G. sheadoensis, we already have protein fasta from our previous genome downloads for synteny analysis. Let's symlink them:
+For C. adamanteus, G. sheadoensis, and C. gasperettii we already have protein fasta from our previous genome downloads for synteny analysis. Let's symlink them:
 ```sh
 # destination path
 DEST="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/proteomes/additional_prot"
 
-# adamanteus
+# C. adamanteus
 ln -s "/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/synteny/assemblies_synteny/Crotalus_adamanteus/Crotalus_adamanteus.protein.faa" "${DEST}/Crotalus_adamanteus.protein.faa"
 
-# viridis
-ln -s "/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/synteny/assemblies_synteny/Crotalus_viridis/Crotalus_viridis.protein.faa" "${DEST}/Crotalus_viridis.protein.faa"
-
-# shedaoensis
+# G. shedaoensis
 ln -s "/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/synteny/assemblies_synteny/Gloydius_shedaoensis/Gloydius_shedaoensis.protein.faa" "${DEST}/Gloydius_shedaoensis.protein.faa"
+
+# C. gasperettii
+ln -s "/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/synteny/assemblies_synteny/Cerastes_gasperettii/Cerastes_gasperettii.protein.faa" "${DEST}/Cerastes_gasperettii.protein.faa"
 ```
+We are gonna download a new C. viridis from an updated reference genome, because the proteome from the previous reference genome had some issues with protein quality (e.g., numerous internal stops).
 
 Next, let's download additional pitviper proteomes that are available:
 ```sh
@@ -47,6 +48,26 @@ wget -c -P raw "${URL}/${PREFIX}_feature_table.txt.gz"
 
 # decompress protein FASTA
 gzip -dc "raw/${PREFIX}_protein.faa.gz" > Crotalus_tigris.protein.faa
+
+
+### C. viridis UTA_CroVir_4.1
+mkdir -p raw
+
+PREFIX="GCF_059756665.1_UTA_croVir_4.1"
+URL="https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/059/756/665/${PREFIX}"
+
+# download protein FASTA and feature table
+wget -c -P raw "${URL}/${PREFIX}_protein.faa.gz"
+wget -c -P raw "${URL}/${PREFIX}_feature_table.txt.gz"
+
+# decompress and replace old proteome (without overwriting symlink target)
+gzip -t "raw/${PREFIX}_protein.faa.gz" && \
+gzip -dc "raw/${PREFIX}_protein.faa.gz" > raw/Crotalus_viridis.RefSeq.protein.faa && \
+ln -sfn "$(realpath raw/Crotalus_viridis.RefSeq.protein.faa)" Crotalus_viridis.protein.faa
+
+# verify
+ls -lh Crotalus_viridis.protein.faa
+grep -c '^>' Crotalus_viridis.protein.faa
 
 ### P. mucrosquamatus
 PREFIX="GCF_001527695.2_P.Mucros_1.0"
