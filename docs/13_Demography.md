@@ -1222,6 +1222,9 @@ grep '^RD' "${COMBINED}" \
 ```
 This should print 101.
 
+__Important note:__ The output of our run above is "good enough" in a sense that they converged. However, there are imporant considerations to be made on parameterization. See this extended note on parameter testing and reruns: [PSMC parameter sensitivity test](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/NOTE_PSMC_SensitivityTest.md#psmc-parameter-sensitivity-test)
+
+
 ### Step 7: Plot PSMC curves
 We will first use the built-in "psmc_plot.pl" script to generate scales psmc datasets, and then generate a publication-ready plot in R.
 ```sh
