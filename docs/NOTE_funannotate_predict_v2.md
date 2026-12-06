@@ -1,4 +1,4 @@
-## Re-running funannotate gene prediction with modified parameters and supplied protein evidence
+## Re-running `funannotate` gene prediction with modified parameters and supplied protein evidence
 After running funannotate from top to bottom, I checked the protein BUSCO score for the G. ussuriensis. I realized some potential mistakes I've made in my initial run. For example, SNAP used in the "predict" step predicted biologically unrealistic number of proteins, and I also realized that I ran GeneMark with 
 
 
