@@ -12,202 +12,368 @@
 #SBATCH --error=/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/scripts/outfiles/slurm-%x_%j.err
 
 
-# ================================================================
-# PSMC diploid consensus calling using dipcall
+# =========================================================================================
+# PSMC parameterization experiment
+# haplotype-based variant calling using Dipcall
 #
-# Input:
-#   hifiasm HiFi-only haplotype assemblies
-#   complete chromosome-level reference
+# split haplotype contigs exceeding 200 Mb to avoid BAM CIGAR
+# limitations; preserve all nucleotide sequences, translate lowQ
+# coordinates, and record artificial split boundaries.
 #
-# Output:
-#   diploid VCF
-#   confident diploid BED
-#   haplotype alignments
-#   preliminary callable region statistics
-# ================================================================
+# retain the complete chromosome-level reference for alignment.
+# restrict downstream callable regions to nonrepetitive autosomes.
+#
+# all previous dipcall outputs, if they exist, are overwritten without archiving.
+# =========================================================================================
 
 
 # 1. activate conda environment
+
 source /home/yshin/mendel-nas1/miniconda3/etc/profile.d/conda.sh
 conda activate dipcall
+
+export LC_ALL=C
 
 set -euo pipefail
 
 # 2. directories and parameters
+
 PROJECT="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo"
 WORK="${PROJECT}/demography_PSMC_param_test"
+
 REFDIR="${WORK}/00_reference"
 HAPDIR="${WORK}/01_haplotypes"
 OUT="${WORK}/02_dipcall"
+
 REF="${REFDIR}/reference.full.fa"
-HAP1="${HAPDIR}/AMNH_21010.hap1.fa"
-HAP2="${HAPDIR}/AMNH_21010.hap2.fa"
 AUTOSOMES="${REFDIR}/reference.autosomes.bed"
 REPEATS="${REFDIR}/reference.autosomes.repeats.bed"
-PREFIX="AMNH_21010"
 
-# two concurrent make jobs
-# twelve minimap2 threads per alignment
+PREFIX="AMNH_21010"
 THREADS=12
-MAKE_JOBS=2
+MAKE_JOBS=1
+
+# maximum haplotype contig length below the BAM CIGAR limit
+MAX_CONTIG_BP=200000000
+
+# exclude 10 kb on either side of artificial split boundaries
+# these intervals will later be projected onto reference coordinates
+BOUNDARY_MASK_BP=10000
 
 mkdir -p "${OUT}"
 cd "${OUT}"
 
 
-# 3. check input files
-echo
+# 3. check input files and software availability
+
 echo "===== CHECK INPUT FILES ====="
 
-for FILE in \
-    "${REF}" \
-    "${REF}.fai" \
-    "${HAP1}" \
-    "${HAP1}.fai" \
-    "${HAP2}" \
-    "${HAP2}.fai" \
-    "${AUTOSOMES}" \
-    "${REPEATS}"
+for FILE in "${REF}" "${REF}.fai" "${AUTOSOMES}" "${REPEATS}" "${REFDIR}/reference.autosomes.stats.tsv"
 do
     test -s "${FILE}"
     ls -lh "${FILE}"
 done
 
+for HAP in hap1 hap2
+do
+    for EXT in fa fa.fai lowQ.merged.bed
+    do
+        test -s "${HAPDIR}/${PREFIX}.${HAP}.${EXT}"
+        ls -lh "${HAPDIR}/${PREFIX}.${HAP}.${EXT}"
+    done
+done
 
-# 4. check software
 echo
 echo "===== SOFTWARE AVAILABILITY ====="
 
-for TOOL in \
-    run-dipcall \
-    minimap2 \
-    samtools \
-    bcftools \
-    bedtools \
-    bedtk \
-    htsbox \
-    k8 \
-    make
+for TOOL in run-dipcall minimap2 samtools bcftools bedtools bedtk htsbox k8 make python
 do
     command -v "${TOOL}"
 done
 
 
-# 5. record software versions
+# 4. remove previous Dipcall outputs and record software versions
+# original reference and haplotype assemblies remain untouched
+
 echo
-echo "===== SOFTWARE VERSIONS ====="
+echo "===== CLEANING PREVIOUS OUTPUTS ====="
+
+rm -f -- "${PREFIX}".* software_versions.txt normalize_cigar.py prepare_dipcall_haplotypes.py
 
 conda list > software_versions.txt
+
 minimap2 --version
 samtools --version
 bcftools --version
 bedtools --version
 
 
-# 6. remove previous outputs
-# Only files belonging to the specified dipcall prefix are removed
+# 5. prepare BAM-compatible haplotype assemblies
+#
+# contigs exceeding the maximum length are divided into approximately
+# equal-sized pieces. Shorter contigs retain their original names.
+#
+# all coordinates are zero-based and half-open.
+# original lowQ intervals are translated into the new contig coordinates.
+# artificial split boundaries are recorded separately.
 
-echo
-echo "===== CLEANING PREVIOUS OUTPUTS ====="
+cat > prepare_dipcall_haplotypes.py <<'PY'
+import sys
+from collections import defaultdict
 
-rm -f -- "${PREFIX}".*
+source, fai, lowq, prefix, limit, buffer = sys.argv[1:]
+limit, buffer = int(limit), int(buffer)
+
+assert 0 < limit < 2**28 and buffer >= 0
+
+with open(fai) as f:
+    lengths = {x.split()[0]: int(x.split()[1]) for x in f}
+
+def read_fasta(path):
+    name, seq = None, []
+    with open(path, "rb") as f:
+        for line in f:
+            if line.startswith(b">"):
+                if name is not None:
+                    yield name, b"".join(seq)
+                name, seq = line[1:].split()[0].decode(), []
+            else:
+                seq.append(line.strip())
+        if name is not None:
+            yield name, b"".join(seq)
+
+mapping = defaultdict(list)
+new_lengths = {}
+split_contigs = split_boundaries = boundary_bp = 0
+original_lowq = translated_lowq = 0
+
+# Split long contigs and preserve original-to-new coordinate mapping
+with open(prefix + ".input.fa", "wb") as fa, \
+     open(prefix + ".coordinate_map.tsv", "w") as mp, \
+     open(prefix + ".input.split_boundaries.bed", "w") as bd:
+
+    mp.write("Original_contig\tOriginal_start\tOriginal_end\tDipcall_contig\tDipcall_length\tSplit\n")
+
+    for name, seq in read_fasta(source):
+        n = len(seq)
+
+        assert name in lengths and n == lengths[name] and n > 0
+        assert name not in mapping
+
+        parts = (n + limit - 1) // limit
+
+        if parts > 1:
+            split_contigs += 1
+            split_boundaries += parts - 1
+            print(f"SPLITTING: {name}, {n:,} bp, {parts} pieces")
+
+        for i in range(parts):
+            start, end = n*i//parts, n*(i+1)//parts
+            new = name if parts == 1 else f"{name}__dipcall_part{i+1:03d}"
+            size = end - start
+
+            assert new not in new_lengths and size <= limit
+            assert parts == 1 or new not in lengths
+
+            fa.write(b">" + new.encode() + b"\n")
+
+            for j in range(start, end, 100):
+                fa.write(seq[j:min(j+100, end)] + b"\n")
+
+            mp.write(f"{name}\t{start}\t{end}\t{new}\t{size}\t{'Yes' if parts > 1 else 'No'}\n")
+
+            mapping[name].append((start, end, new))
+            new_lengths[new] = size
+
+            # Mask only artificial boundaries, not natural contig termini
+            if i > 0 and buffer > 0:
+                b = min(buffer, size)
+                bd.write(f"{new}\t0\t{b}\n")
+                boundary_bp += b
+
+            if i < parts - 1 and buffer > 0:
+                b = max(0, size-buffer)
+                bd.write(f"{new}\t{b}\t{size}\n")
+                boundary_bp += size-b
+
+# Confirm that all original sequence lengths are preserved
+assert set(mapping) == set(lengths)
+assert sum(lengths.values()) == sum(new_lengths.values())
+
+# Translate original hifiasm lowQ intervals into Dipcall coordinates
+with open(lowq) as src, open(prefix + ".input.lowQ.bed", "w") as dst:
+    for line in src:
+        if not line.strip() or line.startswith("#"):
+            continue
+
+        name, start, end = line.split()[:3]
+        start, end = int(start), int(end)
+
+        assert name in mapping and 0 <= start < end <= lengths[name]
+        original_lowq += end-start
+
+        for a, b, new in mapping[name]:
+            x, y = max(start, a), min(end, b)
+
+            if x < y:
+                dst.write(f"{new}\t{x-a}\t{y-a}\n")
+                translated_lowq += y-x
+
+assert original_lowq == translated_lowq
+
+# Record haplotype preparation statistics
+stats = {
+    "Original_contigs": len(lengths),
+    "Dipcall_contigs": len(new_lengths),
+    "Original_bp": sum(lengths.values()),
+    "Dipcall_bp": sum(new_lengths.values()),
+    "Largest_original_contig_bp": max(lengths.values()),
+    "Largest_Dipcall_contig_bp": max(new_lengths.values()),
+    "Split_original_contigs": split_contigs,
+    "Artificial_split_boundaries": split_boundaries,
+    "Original_lowQ_bp": original_lowq,
+    "Translated_lowQ_bp": translated_lowq,
+    "Artificial_boundary_mask_bp": boundary_bp
+}
+
+with open(prefix + ".input.stats.tsv", "w") as f:
+    f.write("Metric\tValue\n")
+    for key, value in stats.items():
+        f.write(f"{key}\t{value}\n")
+
+print("Sequence length preservation: PASS")
+print("LowQ coordinate translation: PASS")
+print("Maximum contig length: PASS")
+PY
 
 
-# 7. generate dipcall makefile
+# 6. generate and index modified haplotype FASTAs
+# combine translated lowQ intervals and artificial boundary masks
+
+for HAP in hap1 hap2
+do
+    echo
+    echo "===== PREPARING ${HAP} ====="
+
+    P="${PREFIX}.${HAP}"
+
+    python prepare_dipcall_haplotypes.py \
+        "${HAPDIR}/${P}.fa" \
+        "${HAPDIR}/${P}.fa.fai" \
+        "${HAPDIR}/${P}.lowQ.merged.bed" \
+        "${P}" "${MAX_CONTIG_BP}" "${BOUNDARY_MASK_BP}"
+
+    samtools faidx "${P}.input.fa"
+
+    ORIGINAL_BP=$(awk '{s+=$2} END {printf "%.0f",s}' "${HAPDIR}/${P}.fa.fai")
+    INPUT_BP=$(awk '{s+=$2} END {printf "%.0f",s}' "${P}.input.fa.fai")
+
+    [[ "${ORIGINAL_BP}" == "${INPUT_BP}" ]]
+
+    awk -v limit="${MAX_CONTIG_BP}" '$2 > limit {exit 1}' "${P}.input.fa.fai"
+
+    cat "${P}.input.lowQ.bed" "${P}.input.split_boundaries.bed" | \
+        sort -k1,1 -k2,2n | bedtools merge -i - > "${P}.input.exclusion.bed"
+
+    column -t -s $'\t' "${P}.input.stats.tsv"
+
+    echo "Combined exclusion mask:"
+    awk '{s+=$3-$2} END {printf "Intervals: %d\nMasked bp: %.0f\n",NR,s}' "${P}.input.exclusion.bed"
+done
+
+
+# 7. generate and execute standard Dipcall Makefile
+#
+# use the default asm5 alignment preset and retain all chromosomes.
+# the -a option permits nonhuman chromosome names.
+# sequential Make jobs reduce peak memory consumption.
+# remove incomplete targets automatically if a command fails.
+
 echo
 echo "===== GENERATING DIPCALL MAKEFILE ====="
 
-run-dipcall \
-    -a \
-    -t "${THREADS}" \
-    "${PREFIX}" \
-    "${REF}" \
-    "${HAP1}" \
-    "${HAP2}" \
-    > "${PREFIX}.mak"
+run-dipcall -a -t "${THREADS}" "${PREFIX}" "${REF}" \
+    "${OUT}/${PREFIX}.hap1.input.fa" \
+    "${OUT}/${PREFIX}.hap2.input.fa" > "${PREFIX}.mak"
 
 test -s "${PREFIX}.mak"
-
 cat "${PREFIX}.mak"
 
-
-# 8. execute dipcall
 echo
 echo "===== RUNNING DIPCALL ====="
 
 date
 
-make \
-    -j "${MAKE_JOBS}" \
-    -f "${PREFIX}.mak" \
-    SHELL=/bin/bash \
-    '.SHELLFLAGS=-eu -o pipefail -c'
+make -j "${MAKE_JOBS}" -f "${PREFIX}.mak" \
+    --eval='.DELETE_ON_ERROR:' \
+    SHELL=/bin/bash '.SHELLFLAGS=-eu -o pipefail -c'
 
 date
 
 
-# 9. validate dipcall outputs
+# 8. validate and index alignment and variant files
+
 echo
 echo "===== VALIDATING DIPCALL OUTPUTS ====="
 
-for FILE in \
-    "${PREFIX}.dip.vcf.gz" \
-    "${PREFIX}.dip.bed" \
-    "${PREFIX}.hap1.bed" \
-    "${PREFIX}.hap2.bed" \
-    "${PREFIX}.hap1.paf.gz" \
-    "${PREFIX}.hap2.paf.gz" \
-    "${PREFIX}.hap1.bam" \
-    "${PREFIX}.hap2.bam"
+for HAP in hap1 hap2
 do
-    test -s "${FILE}"
-    ls -lh "${FILE}"
+    P="${PREFIX}.${HAP}"
+
+    for EXT in paf.gz sam.gz var.gz
+    do
+        test -s "${P}.${EXT}"
+        gzip -t "${P}.${EXT}"
+    done
+
+    for TYPE in paf sam
+    do
+        grep -q 'Real time:' "${P}.${TYPE}.gz.log"
+    done
+
+    samtools quickcheck -v "${P}.bam"
+    samtools index -@ 8 "${P}.bam"
+    samtools flagstat -@ 8 "${P}.bam" > "${P}.flagstat.txt"
+
+    cat "${P}.flagstat.txt"
+    echo "PASS: ${HAP}"
 done
 
+test -s "${PREFIX}.dip.vcf.gz"
 gzip -t "${PREFIX}.dip.vcf.gz"
-gzip -t "${PREFIX}.hap1.paf.gz"
-gzip -t "${PREFIX}.hap2.paf.gz"
 
-samtools quickcheck -v \
-    "${PREFIX}.hap1.bam" \
-    "${PREFIX}.hap2.bam"
+bcftools index -c -f "${PREFIX}.dip.vcf.gz"
 
+N_VARIANTS=$(bcftools index -n "${PREFIX}.dip.vcf.gz")
+[[ "${N_VARIANTS}" -gt 0 ]]
+
+echo "Diploid VCF records: ${N_VARIANTS}"
 echo "Dipcall output integrity: PASS"
 
 
-# 10. index VCF and BAM files
-echo
-echo "===== INDEXING OUTPUT FILES ====="
+# 9. generate autosomal confident-region masks
+#
+# merge overlapping confident intervals and restrict to autosomes.
+# subtract Earl Grey repeats from the shared diploid callable regions.
+# haplotype lowQ and artificial boundary masks are applied later.
 
-bcftools index -f "${PREFIX}.dip.vcf.gz"
-samtools index -@ 8 "${PREFIX}.hap1.bam"
-samtools index -@ 8 "${PREFIX}.hap2.bam"
-
-
-# 11. sort and merge confident regions
 echo
 echo "===== PREPARING CONFIDENT REGION MASKS ====="
 
 for TYPE in hap1 hap2 dip
 do
-    LC_ALL=C sort -k1,1 -k2,2n "${PREFIX}.${TYPE}.bed" | \
-        bedtools merge -i - \
-        > "${PREFIX}.${TYPE}.merged.bed"
+    P="${PREFIX}.${TYPE}"
 
-    bedtools intersect -sorted \
-        -a "${PREFIX}.${TYPE}.merged.bed" \
-        -b "${AUTOSOMES}" | \
-        bedtools merge -i - \
-        > "${PREFIX}.${TYPE}.autosomes.bed"
+    test -s "${P}.bed"
 
-    test -s "${PREFIX}.${TYPE}.autosomes.bed"
+    sort -k1,1 -k2,2n "${P}.bed" | \
+        bedtools merge -i - > "${P}.merged.bed"
+
+    bedtools intersect -sorted -a "${P}.merged.bed" -b "${AUTOSOMES}" | \
+        bedtools merge -i - > "${P}.autosomes.bed"
+
+    test -s "${P}.autosomes.bed"
 done
-
-
-# 12. exclude autosomal repeats
-# preliminary mask before incorporating haplotype lowQ regions
-echo
-echo "===== EXCLUDING AUTOSOMAL REPEATS ====="
 
 bedtools subtract -sorted \
     -a "${PREFIX}.dip.autosomes.bed" \
@@ -217,173 +383,122 @@ bedtools subtract -sorted \
 test -s "${PREFIX}.dip.autosomes.nonrepeat.bed"
 
 
-# 13. summarize confident autosomal regions
+# 10. calculate genome-wide and per-chromosome callable statistics
+#
+# report haplotype-specific, shared diploid, and nonrepeat diploid
+# coverage. these are preliminary estimates before additional masking.
+
 echo
-echo "===== AUTOSOMAL CALLABLE REGION SUMMARY ====="
+echo "===== CALLABLE REGION STATISTICS ====="
 
-TOTAL_AUTO=$(
-    awk '{bp += $3 - $2} END {printf "%.0f", bp}' \
-        "${AUTOSOMES}"
-)
+python - "${PREFIX}" "${AUTOSOMES}" "${REFDIR}/reference.autosomes.stats.tsv" <<'PY'
+import sys
+from collections import defaultdict
 
-TOTAL_NONREPEAT=$(
-    awk -F '\t' '$1 == "TOTAL" {print $4}' \
-        "${REFDIR}/reference.autosomes.stats.tsv"
-)
+prefix, autosomes, refstats = sys.argv[1:]
 
-SUMMARY="${PREFIX}.callable_region_summary.tsv"
+def read_bed(path):
+    counts = defaultdict(int)
+    intervals = 0
+    with open(path) as f:
+        for line in f:
+            chrom, start, end = line.split()[:3]
+            counts[chrom] += int(end)-int(start)
+            intervals += 1
+    return counts, intervals
 
-printf "Region\tIntervals\tBases\tAutosomal_percent\tNonrepeat_autosomal_percent\n" \
-    > "${SUMMARY}"
+total, _ = read_bed(autosomes)
+total_bp = sum(total.values())
 
-for TYPE in hap1 hap2 dip dip.nonrepeat
-do
+with open(refstats) as f:
+    nonrepeat_bp = next(int(x.split()[3]) for x in f if x.startswith("TOTAL\t"))
 
-    if [[ "${TYPE}" == "dip.nonrepeat" ]]
-    then
-        BED="${PREFIX}.dip.autosomes.nonrepeat.bed"
-    else
-        BED="${PREFIX}.${TYPE}.autosomes.bed"
-    fi
+files = {
+    "hap1": prefix + ".hap1.autosomes.bed",
+    "hap2": prefix + ".hap2.autosomes.bed",
+    "dip": prefix + ".dip.autosomes.bed",
+    "dip.nonrepeat": prefix + ".dip.autosomes.nonrepeat.bed"
+}
 
-    awk \
-        -v region="${TYPE}" \
-        -v total="${TOTAL_AUTO}" \
-        -v nonrepeat="${TOTAL_NONREPEAT}" '
-        {
-            bp += $3 - $2
-        }
-        END {
-            if (region == "dip.nonrepeat") {
-                printf "%s\t%d\t%.0f\t%.4f\t%.4f\n",
-                    region, NR, bp,
-                    100 * bp / total,
-                    100 * bp / nonrepeat
-            } else {
-                printf "%s\t%d\t%.0f\t%.4f\tNA\n",
-                    region, NR, bp,
-                    100 * bp / total
-            }
-        }
-    ' "${BED}" >> "${SUMMARY}"
+data = {key: read_bed(path) for key, path in files.items()}
 
-done
+# Genome-wide callable sequence statistics
+with open(prefix + ".callable_region_summary.tsv", "w") as f:
+    f.write("Region\tIntervals\tBases\tAutosomal_percent\tNonrepeat_autosomal_percent\n")
 
-column -t -s $'\t' "${SUMMARY}"
+    for key, (counts, intervals) in data.items():
+        bp = sum(counts.values())
+        pct = f"{100*bp/nonrepeat_bp:.4f}" if key == "dip.nonrepeat" else "NA"
+        f.write(f"{key}\t{intervals}\t{bp}\t{100*bp/total_bp:.4f}\t{pct}\n")
 
+# Per-chromosome callable sequence statistics
+with open(prefix + ".per_chromosome_callable_stats.tsv", "w") as f:
+    f.write("Chromosome\tTotal_bp\tHap1_bp\tHap2_bp\tDiploid_bp\tDiploid_percent\tDiploid_nonrepeat_bp\tDiploid_nonrepeat_percent\n")
 
-# 14. calculate per-chromosome callable coverage
-echo
-echo "===== PER-CHROMOSOME CALLABLE COVERAGE ====="
+    for chrom, bp in list(total.items()) + [("TOTAL", total_bp)]:
+        h1, h2, dip, nr = [
+            sum(counts.values()) if chrom == "TOTAL" else counts.get(chrom, 0)
+            for counts, _ in data.values()
+        ]
 
-awk -v OFS='\t' '
-    BEGIN {
-        print "Chromosome", \
-              "Total_bp", \
-              "Hap1_bp", \
-              "Hap2_bp", \
-              "Diploid_bp", \
-              "Diploid_percent", \
-              "Diploid_nonrepeat_bp", \
-              "Diploid_nonrepeat_percent"
-    }
+        assert 0 <= nr <= dip <= min(h1, h2) <= bp
+        assert max(h1, h2) <= bp
 
-    FILENAME == ARGV[1] {
-        h1[$1] += $3 - $2
-        next
-    }
+        f.write(f"{chrom}\t{bp}\t{h1}\t{h2}\t{dip}\t{100*dip/bp:.4f}\t{nr}\t{100*nr/bp:.4f}\n")
+PY
 
-    FILENAME == ARGV[2] {
-        h2[$1] += $3 - $2
-        next
-    }
-
-    FILENAME == ARGV[3] {
-        dip[$1] += $3 - $2
-        next
-    }
-
-    FILENAME == ARGV[4] {
-        nonrepeat[$1] += $3 - $2
-        next
-    }
-
-    {
-        chr = $1
-        total = $3 - $2
-
-        printf "%s\t%.0f\t%.0f\t%.0f\t%.0f\t%.4f\t%.0f\t%.4f\n",
-            chr,
-            total,
-            h1[chr],
-            h2[chr],
-            dip[chr],
-            100 * dip[chr] / total,
-            nonrepeat[chr],
-            100 * nonrepeat[chr] / total
-
-        sum_total += total
-        sum_h1 += h1[chr]
-        sum_h2 += h2[chr]
-        sum_dip += dip[chr]
-        sum_nonrepeat += nonrepeat[chr]
-    }
-
-    END {
-        printf "TOTAL\t%.0f\t%.0f\t%.0f\t%.0f\t%.4f\t%.0f\t%.4f\n",
-            sum_total,
-            sum_h1,
-            sum_h2,
-            sum_dip,
-            100 * sum_dip / sum_total,
-            sum_nonrepeat,
-            100 * sum_nonrepeat / sum_total
-    }
-' \
-    "${PREFIX}.hap1.autosomes.bed" \
-    "${PREFIX}.hap2.autosomes.bed" \
-    "${PREFIX}.dip.autosomes.bed" \
-    "${PREFIX}.dip.autosomes.nonrepeat.bed" \
-    "${AUTOSOMES}" \
-    > "${PREFIX}.per_chromosome_callable_stats.tsv"
-
-column -t -s $'\t' \
-    "${PREFIX}.per_chromosome_callable_stats.tsv"
+column -t -s $'\t' "${PREFIX}.callable_region_summary.tsv"
+column -t -s $'\t' "${PREFIX}.per_chromosome_callable_stats.tsv"
 
 
-# 15. calculate raw VCF statistics
+# 11. summarize raw variant calls and filter status
+
 echo
 echo "===== DIPCALL VCF STATISTICS ====="
 
-bcftools stats "${PREFIX}.dip.vcf.gz" \
-    > "${PREFIX}.dip.vcf.stats.txt"
-
+bcftools stats "${PREFIX}.dip.vcf.gz" > "${PREFIX}.dip.vcf.stats.txt"
 grep '^SN' "${PREFIX}.dip.vcf.stats.txt"
 
-
-# 16. summarize VCF filter status
 echo
 echo "===== VCF FILTER SUMMARY ====="
 
-bcftools query \
-    -f '%FILTER\n' \
-    "${PREFIX}.dip.vcf.gz" | \
-    LC_ALL=C sort | \
-    uniq -c | \
-    sort -nr \
-    > "${PREFIX}.dip.filter_counts.txt"
+bcftools query -f '%FILTER\n' "${PREFIX}.dip.vcf.gz" | \
+    sort | uniq -c | sort -nr > "${PREFIX}.dip.filter_counts.txt"
 
 cat "${PREFIX}.dip.filter_counts.txt"
 
-
-# 17. inspect VCF sample name
 echo
 echo "===== VCF SAMPLE ====="
 
 bcftools query -l "${PREFIX}.dip.vcf.gz"
 
 
-# 18. inspect final output files
+# 12. validate final output files
+
+echo
+echo "===== FINAL OUTPUT VALIDATION ====="
+
+for HAP in hap1 hap2
+do
+    for EXT in input.fa input.fa.fai coordinate_map.tsv input.stats.tsv input.exclusion.bed paf.gz bam bam.bai
+    do
+        test -s "${PREFIX}.${HAP}.${EXT}"
+        echo "PASS: ${PREFIX}.${HAP}.${EXT}"
+    done
+
+    # individual boundary files may legitimately be empty
+    for EXT in input.lowQ.bed input.split_boundaries.bed
+    do
+        test -f "${PREFIX}.${HAP}.${EXT}"
+    done
+done
+
+for EXT in dip.bed dip.vcf.gz dip.vcf.gz.csi dip.autosomes.bed dip.autosomes.nonrepeat.bed callable_region_summary.tsv per_chromosome_callable_stats.tsv dip.vcf.stats.txt
+do
+    test -s "${PREFIX}.${EXT}"
+    echo "PASS: ${PREFIX}.${EXT}"
+done
+
 echo
 echo "===== FINAL OUTPUT FILES ====="
 
