@@ -1,5 +1,5 @@
 # ============================================================
-# plot PSMC demographic history with bootstrap replicates
+# plot complete PSMC demographic history with bootstrap replicates
 #
 # PSMC run info:
 #   primary N500 estimate
@@ -13,154 +13,160 @@
 # psmc_plot.pl output:
 #   column 1 = years before present
 #   column 2 = Ne / 10^4
+#
+# No temporal or population-size filtering
+# Generate both linear and logarithmic Ne plots
+# Pseudo-logarithmic time axis accommodates time zero
 # ============================================================
 
 
-# ------------------------------------------------------------
-# clean workspace
-# ------------------------------------------------------------
-
+#####  part 1 ::: clear workspace ----------
 rm(list = ls(all.names = T))
 gc()
 
 
-# ------------------------------------------------------------
-# packages
-# ------------------------------------------------------------
-
+#####  part 2 ::: load packages ----------
 library(ggplot2)
 library(dplyr)
 library(scales)
 
 
-# ------------------------------------------------------------
-# paths
-# ------------------------------------------------------------
+#####  part 3 ::: paths ----------
+root <- '//wsl.localhost/Ubuntu/home/yshin/Gloydius_ussuriensis_genome_assembly'
+if (!dir.exists(root)) root <- '/home/yshin/Gloydius_ussuriensis_genome_assembly'
 
-root <- '/home/yshin/Gloydius_ussuriensis_genome_assembly/R/Rdata/psmc_bootstrap'
-prefix <- file.path(root, 'AMNH_21010_PSMC_bootstrap')
+datadir <- file.path(root, 'R', 'Rdata', 'psmc_bootstrap')
+plotdir <- file.path(root, 'R', 'Rplots')
+prefix <- file.path(datadir, 'AMNH_21010_PSMC_bootstrap')
 
-
-# ------------------------------------------------------------
-# plotting range
-#
-# x-axis is plotted on a log10 scale.
-# y-axis is plotted in units of 10^4 Ne.
-#
-# plot_max_ne controls the y-axis crop.
-# ------------------------------------------------------------
-
-plot_min_year <- 2e4
-plot_max_year <- 2e6
-plot_max_ne <- 50
+dir.create(plotdir, recursive = T, showWarnings = F)
 
 
-# ------------------------------------------------------------
-# function to read psmc_plot.pl output
-# ------------------------------------------------------------
-
+#####  part 4 ::: function to read PSMC outputs ----------
 read_psmc <- function(file, replicate, type) {
-  
+  if (!file.exists(file)) stop(paste('Missing input:', file))
   x <- read.table(file, header = F, stringsAsFactors = F)
   
-  if (ncol(x) < 2) {
-    stop(paste('Unexpected PSMC plot file:', file))
-  }
-  
-  data.frame(years = x[[1]],
-             Ne = x[[2]],
-             replicate = replicate,
-             type = type)
+  if (ncol(x) < 2 || nrow(x) == 0) stop(paste('Unexpected PSMC plot file:', file))
+  data.frame(years = x[[1]], Ne = x[[2]], replicate = replicate, type = type)
 }
 
 
-# ------------------------------------------------------------
-# primary PSMC estimate
-# ------------------------------------------------------------
-
-primary <- read_psmc(paste0(prefix, '.0.txt'),
-                     replicate = 0,
-                     type = 'Primary')
+#####  part 5 ::: primary PSMC estimate ----------
+primary <- read_psmc(paste0(prefix, '.0.txt'), replicate = 0, type = 'Primary')
+primary <- primary %>% arrange(years)
 
 
-# ------------------------------------------------------------
-# bootstrap replicates
-# ------------------------------------------------------------
-
+#####  part 6 ::: bootstrap replicates ----------
 bootstrap_list <- lapply(1:100, function(i) {
-  
-  read_psmc(paste0(prefix, '.', i, '.txt'),
-            replicate = i,
-            type = 'Bootstrap')
+  read_psmc(paste0(prefix, '.', i, '.txt'), replicate = i, type = 'Bootstrap')
 })
 
-bootstrap <- bind_rows(bootstrap_list)
+bootstrap <- bind_rows(bootstrap_list) %>% arrange(replicate, years)
 
 
-# ------------------------------------------------------------
-# restrict data to plotting interval
-# ------------------------------------------------------------
+#####  part 7 ::: validate and summarize data ----------
+all_data <- bind_rows(primary, bootstrap)
 
-primary_plot <- primary %>%
-  filter(years >= plot_min_year,
-         years <= plot_max_year)
+stopifnot(all(is.finite(all_data$years)))
+stopifnot(all(is.finite(all_data$Ne)))
+stopifnot(all(all_data$years >= 0))
+stopifnot(all(all_data$Ne > 0))
+stopifnot(n_distinct(bootstrap$replicate) == 100)
 
-bootstrap_plot <- bootstrap %>%
-  filter(years >= plot_min_year,
-         years <= plot_max_year)
+# summarize primary and bootstrap estimates
+summary_table <- all_data %>%
+  group_by(type) %>%
+  summarise(n_replicates = n_distinct(replicate), min_year = min(years), max_year = max(years), 
+            min_Ne = min(Ne) * 1e4, max_Ne = max(Ne) * 1e4, .groups = 'drop')
+
+print(as.data.frame(summary_table), row.names = F, digits = 8)
+
+# identify extreme population-size estimates in primary fit
+cat('\n===== Largest primary Ne estimates =====\n')
+print(primary %>% arrange(desc(Ne)) %>% mutate(Ne = Ne * 1e4) %>% head(10))
+
+# maximum Ne of each bootstrap replicate
+bootstrap_peaks <- bootstrap %>% group_by(replicate) %>% summarise(peak_Ne = max(Ne) * 1e4, peak_year = years[which.max(Ne)], .groups = 'drop')
+
+cat('\n===== Bootstrap peak Ne distribution =====\n')
+print(summary(bootstrap_peaks$peak_Ne))
+
+cat('\n===== Bootstrap peak timing distribution =====\n')
+print(summary(bootstrap_peaks$peak_year))
 
 
-# ------------------------------------------------------------
-# colors
-# ------------------------------------------------------------
+#####  part 8 ::: axis settings ----------
 
+# no temporal or Ne cutoffs
+max_year <- max(all_data$years)
+
+# pseudo-logarithmic transformation:
+# approximately logarithmic away from zero
+# approximately linear near zero
+# permits inclusion of time zero
+
+x_trans <- pseudo_log_trans(sigma = 100, base = 10)
+x_breaks <- 10^(4:max(4, ceiling(log10(max_year))))
+
+# format time-axis labels as powers of ten
+x_labels <- function(x) {
+  label_parse()(ifelse(x == 0, '0', paste0('10^', log10(x))))
+}
+
+# logarithmic Ne axis limits
+# calculated from all primary and bootstrap estimates
+log_ymin <- 10^floor(log10(min(all_data$Ne)))
+log_ymax <- 10^ceiling(log10(max(all_data$Ne)))
+log_ybreaks <- 10^seq(log10(log_ymin), log10(log_ymax), by = 1)
+
+
+#####  part 9 ::: colors ----------
 bootstrap_color <- '#91CBC8'
 primary_color <- '#4FA7A0'
 
 
-# ------------------------------------------------------------
-# plot
-#
-# Bootstrap replicates are shown individually as thin,
-# transparent turquoise step curves.
-#
-# The primary N500 estimate is shown as a darker turquoise
-# step curve on top.
-# ------------------------------------------------------------
-
-p <- ggplot() +
-  geom_step(data = bootstrap_plot,
-            aes(x = years, y = Ne, group = replicate), color = bootstrap_color, linewidth = 0.6, alpha = 0.15, direction = 'hv') +
-  geom_step(data = primary_plot, aes(x = years, y = Ne), color = primary_color, linewidth = 1.6, direction = 'hv') +
-  scale_x_log10(limits = c(plot_min_year, plot_max_year),
-                breaks = 10^(4:6),
-                labels = c(expression(10^4), expression(10^5), expression(10^6))) +
-  scale_y_continuous(limits = c(0, plot_max_ne), expand = expansion(mult = c(0, 0.02))) +
-  labs(x = 'Time since present (years)', y = expression('Effective population size (x' * 10^4 * ')')) +
-  theme_classic(base_size = 14) +
-  theme(axis.title = element_text(size = 15),
-        axis.title.x = element_text(margin = margin(t = 10)),
-        axis.title.y = element_text(margin = margin(r = 15)),
-        axis.text = element_text(size = 13),
-        axis.line = element_blank(),
-        axis.ticks = element_line(linewidth = 0.7),
-        panel.border = element_rect(fill = NA, color = 'black', linewidth = 1.0),
+#####  part 10 ::: common plotting theme ----------
+psmc_theme <- theme_classic(base_size = 14) +
+  theme(axis.title = element_text(size = 15), 
+        axis.title.x = element_text(margin = margin(t = 10)), 
+        axis.title.y = element_text(margin = margin(r = 15)), 
+        axis.text = element_text(size = 13, color = 'black'), 
+        axis.line = element_blank(), 
+        axis.ticks = element_line(linewidth = 0.7), 
+        panel.border = element_rect(fill = NA, color = 'black', linewidth = 1.0), 
         plot.margin = margin(10, 15, 10, 10))
 
 
-# ------------------------------------------------------------
-# display
-# ------------------------------------------------------------
+#####  part 11 ::: base PSMC plot ----------
 
-print(p)
+# retain all primary and bootstrap observations
+p <- ggplot() +
+  geom_step(data = bootstrap, aes(x = years, y = Ne, group = replicate), color = bootstrap_color, linewidth = 0.6, alpha = 0.15, direction = 'hv') +
+  geom_step(data = primary, aes(x = years, y = Ne), color = primary_color, linewidth = 1.6, direction = 'hv') +
+  scale_x_continuous(trans = x_trans, breaks = x_breaks, labels = x_labels, expand = expansion(mult = c(0, 0.02))) +
+  labs(x = 'Time since present (years)', y = expression('Effective population size (' * "\u00D7" * 10^4 * ')')) +
+  psmc_theme
 
 
-# ------------------------------------------------------------
-# save
-# ------------------------------------------------------------
+#####  part 12 ::: complete plot - linear Ne axis ----------
+p_linear <- p + scale_y_continuous(breaks = seq(0, 50, by = 10), labels = label_number(accuracy = 1), expand = expansion(mult = c(0, 0.02))) + coord_cartesian(xlim = c(10^3.5, max_year), ylim = c(0, 50), expand = F)
+print(p_linear)
 
-ggsave(filename = file.path('/home/yshin/Gloydius_ussuriensis_genome_assembly/R/Rplots/AMNH_21010_PSMC_bootstrap.png'),
-       plot = p,
-       width = 6,
-       height = 5,
-       dpi = 800)
+
+#####  part 13 ::: complete plot - logarithmic Ne axis ----------
+p_log <- p +
+  scale_y_log10(breaks = log_ybreaks, labels = label_log(base = 10), expand = expansion(mult = c(0.02, 0.02))) +
+  coord_cartesian(xlim = c(10^3.5, max_year), ylim = c(log_ymin, log_ymax), expand = F)
+
+print(p_log)
+
+
+#####  part 14 ::: save figures ----------
+ggsave(filename = file.path(plotdir, 'AMNH_21010_PSMC_bootstrap_full_linear.png'), plot = p_linear, width = 8, height = 6, dpi = 800)
+ggsave(filename = file.path(plotdir, 'AMNH_21010_PSMC_bootstrap_full_log.png'), plot = p_log, width = 8, height = 6, dpi = 800)
+
+
+#####  part 15 ::: save summary statistics ----------
+write.csv(summary_table, file.path(datadir, 'PSMC_bootstrap_full_summary.csv'), row.names = F)
+write.csv(bootstrap_peaks, file.path(datadir, 'PSMC_bootstrap_peak_estimates.csv'), row.names = F)
