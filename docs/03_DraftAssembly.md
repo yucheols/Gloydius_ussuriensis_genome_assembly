@@ -1,5 +1,5 @@
 ## 3) Draft genome assembly using `hifiasm`
-__NOTE (6 December 2026):__ If you want to run draft assembly and Hi-C scaffolding independently for the purpose of learning, you can just follow what I did below and other documentation following this one. But you probably just want to save time. Jon Hoffman created this nice pipeline called `nf-assemble` (https://github.com/jomhoff/nf-assemble) based on Nextflow that will give you a fully scaffolded genome, provided that you supply your PacBio and Hi-C reads to it. Go check it out!
+__NOTE (6 December 2026):__ If you want to run draft assembly and Hi-C scaffolding independently for the purpose of learning, you can just follow what I did below and other documentation following this one. But you probably just want to save time. Jon Hoffman created this nice Nextflow pipeline called `nf-assemble` (https://github.com/jomhoff/nf-assemble) that will give you a fully scaffolded genome, provided that you supply your PacBio and Hi-C reads to it. Go check it out!
 
 ---
 
