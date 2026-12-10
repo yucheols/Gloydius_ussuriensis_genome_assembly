@@ -1,4 +1,4 @@
-# Whole-genome assembly of the Ussuri Pitviper (*Gloydius ussuriensis*)
+# A chromosome-level reference genome of the Ussuri Pitviper, *Gloydius ussuriensis* (Squamata: Viperidae)
 Chromosome-level reference genome assembly of the Ussuri Pitviper (*Gloydius ussuriensis*) using PacBio long-read sequencing, RNA-seq, and Hi-C.
 
 -----------------------------------------------------------------------------------------------------
