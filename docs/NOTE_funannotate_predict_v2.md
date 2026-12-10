@@ -2101,11 +2101,11 @@ Okay, now, let's re-run the funannotate predict step. This uses a bunch of modif
 #!/bin/bash
 #SBATCH --job-name=funannotate_predict_v2
 #SBATCH --nodes=1
-#SBATCH --partition=compute
+#SBATCH --partition=bigmem
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=16
-#SBATCH --mem=350G
-#SBATCH --time=3-00:00:00
+#SBATCH --mem=500G
+#SBATCH --time=21-00:00:00
 #SBATCH --mail-type=ALL
 #SBATCH --mail-user=yshin@amnh.org
 #SBATCH --output=/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/scripts/outfiles/slurm-%x_%j.out
