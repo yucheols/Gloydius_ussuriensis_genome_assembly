@@ -2797,7 +2797,20 @@ echo "End time: $(date)"
 echo "Compleasm assessment completed"
 ```
 
-The result will show that our updated G. ussuriensis proteome has 87.26% BUSCO completeness, with 77.98% single-copy BUSCOs and 9.28% duplicated BUSCOs.
+Check the outputs:
+```sh
+# 1. define output directory
+PROJECT="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo"
+OUTDIR="${PROJECT}/annotation/annotation_qc/funannotate_v2_no_genemark/compleasm"
+
+# 2. inspect raw Compleasm results
+cat "${OUTDIR}/Gloydius_ussuriensis_funannotate_v2_no_genemark/summary.txt"
+
+# 3. print consolidated summary
+column -t -s $'\t' "${OUTDIR}/compleasm_proteome_summary.tsv"
+```
+
+The result will show that our updated G. ussuriensis proteome has 88.36% BUSCO completeness, with 78.41% single-copy BUSCOs and 9.95% duplicated BUSCOs.
 
 Let's also use OMARk to assess our proteome. OMARk evaluates the entire predicted proteome rather than just conserved marker genes.
 
@@ -2852,10 +2865,10 @@ conda activate omark
 python -c "from ete3 import NCBITaxa; NCBITaxa()"
 ```
 
-Then, run OMARk:
+Then, run OMARk on the "no GeneMark" run output:
 ```sh
 #!/bin/bash
-#SBATCH --job-name=omark_funpred_v2
+#SBATCH --job-name=omark_no_genemark
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
@@ -2867,12 +2880,12 @@ Then, run OMARk:
 #SBATCH --output=/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/scripts/outfiles/slurm-%x_%j.out
 #SBATCH --error=/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/scripts/outfiles/slurm-%x_%j.err
 
-
 # ============================================================
 # OMArk assessment of G. ussuriensis proteome
 #
-# annotation: funannotate predict v2
-# expected protein sequences: 29623
+# annotation: funannotate predict v2 without GeneMark
+# excluded predictors: GeneMark, SNAP, and GlimmerHMM
+# expected protein sequences: 22226
 #
 # OMArk version: 0.5.0
 # OMAmer version: 2.1.0
@@ -2881,9 +2894,8 @@ Then, run OMARk:
 # purpose:
 #   assess proteome completeness, taxonomic consistency,
 #   protein fragmentation and potential overprediction
-#   prior to finalizing structural genome annotation
+#   and compare with the GeneMark-inclusive annotation
 # ============================================================
-
 
 # activate environment
 source ~/.bash_profile
@@ -2891,153 +2903,45 @@ conda activate omark
 
 set -euo pipefail
 
-
 #####  directories and settings
-
 # project directory
 PROJECT="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo"
 
 # input proteome
-INDIR="${PROJECT}/annotation/funannotate_v2/predict_results"
+INDIR="${PROJECT}/annotation/funannotate_v2_no_genemark/predict_results"
 PROT="${INDIR}/Gloydius_ussuriensis_AMNH_21010.proteins.fa"
 
 # output directory
-OUTDIR="${PROJECT}/annotation/annotation_qc/funannotate_v2/omark"
+OUTDIR="${PROJECT}/annotation/annotation_qc/funannotate_v2_no_genemark/omark"
 
 # OMAmer reference database
 DBDIR="/home/yshin/mendel-nas1/omark_db/May2026"
 DB="${DBDIR}/LUCA.h5"
 
 # species and output prefix
-SPECIES="Gloydius_ussuriensis_funannotate_v2"
-
+SPECIES="Gloydius_ussuriensis_funannotate_v2_no_genemark"
 MAPPING="${OUTDIR}/${SPECIES}.omamer"
 RESULTS="${OUTDIR}/${SPECIES}"
-
-EXPECTED_PROTEINS=29623
 THREADS="${SLURM_CPUS_PER_TASK}"
 
-mkdir -p "${OUTDIR}"
-
-
-#####  sanity check == check input proteome
-echo
-echo "============================================================"
-echo "Checking input proteome"
-echo "============================================================"
-
-if [[ ! -s "${PROT}" || ! -r "${PROT}" ]]; then
-
-    echo "ERROR: Empty or unreadable protein FASTA"
-    echo "${PROT}"
-
-    exit 1
-
-fi
-
-NPROT=$(grep -c '^>' "${PROT}")
-
-echo "Input proteome: ${PROT}"
-echo "Number of proteins: ${NPROT}"
-echo "Expected proteins: ${EXPECTED_PROTEINS}"
-
-if [[ "${NPROT}" -ne "${EXPECTED_PROTEINS}" ]]; then
-
-    echo "ERROR: Unexpected number of protein sequences"
-
-    exit 1
-
-fi
-
-
-# check for duplicated FASTA identifiers
-DUPLICATES=$(awk '/^>/ {sub(/^>/,"",$1); print $1}' "${PROT}" | sort | uniq -d | wc -l)
-
-echo "Duplicated protein identifiers: ${DUPLICATES}"
-
-if [[ "${DUPLICATES}" -ne 0 ]]; then
-
-    echo "ERROR: Duplicated protein identifiers detected"
-
-    exit 1
-
-fi
-
-echo "Input proteome check passed"
-
-
-#####  check OMAmer database
-
-echo
-echo "============================================================"
-echo "Checking OMAmer reference database"
-echo "============================================================"
-
-if [[ ! -s "${DB}" || ! -r "${DB}" ]]; then
-
-    echo "ERROR: OMAmer database not found or unreadable"
-    echo "${DB}"
-
-    exit 1
-
-fi
-
-ls -lh "${DB}"
-
-echo "Database release: May 2026"
-echo "Threads: ${THREADS}"
-
-echo
-echo "Software versions:"
-
-conda list | grep -Ei 'omark|omamer'
-
-conda list --explicit > "${OUTDIR}/conda_environment.txt"
-
-md5sum "${PROT}" > "${OUTDIR}/input_proteome.md5"
-
+mkdir -p "${OUTDIR}" "${RESULTS}"
 
 #####  run OMAmer
-
-echo
 echo "============================================================"
 echo "Running OMAmer protein family assignment"
 echo "============================================================"
 
+echo "Input proteome: ${PROT}"
+echo "Number of proteins: $(grep -c '^>' "${PROT}")"
 echo "Start time: $(date)"
 
-
-# preserve results from previous attempts
-if [[ -f "${MAPPING}" ]]; then
-
-    mv "${MAPPING}" "${MAPPING}.previous.$(date +%Y%m%d_%H%M%S)"
-
-fi
-
-
-# assign proteins to hierarchical orthologous groups
 omamer search \
     --db "${DB}" \
     --query "${PROT}" \
     --out "${MAPPING}" \
     -t "${THREADS}"
 
-
-# verify OMAmer output
-if [[ ! -s "${MAPPING}" ]]; then
-
-    echo "ERROR: OMAmer output missing or empty"
-
-    exit 1
-
-fi
-
-echo
-echo "OMAmer completed successfully"
-echo "End time: $(date)"
-
-ls -lh "${MAPPING}"
-
+echo "OMAmer completed: $(date)"
 
 #####  run OMArk
 echo
@@ -3045,20 +2949,6 @@ echo "============================================================"
 echo "Running OMArk proteome quality assessment"
 echo "============================================================"
 
-echo "Start time: $(date)"
-
-
-# preserve results from previous attempts
-if [[ -d "${RESULTS}" ]]; then
-
-    mv "${RESULTS}" "${RESULTS}.previous.$(date +%Y%m%d_%H%M%S)"
-
-fi
-
-mkdir -p "${RESULTS}"
-
-
-# assess proteome quality
 omark \
     -f "${MAPPING}" \
     -d "${DB}" \
@@ -3066,40 +2956,7 @@ omark \
     -of "${PROT}" \
     -v
 
-
-#####  verify OMArk output
-echo
-echo "============================================================"
-echo "Checking OMArk results"
-echo "============================================================"
-
-shopt -s nullglob
-
-SUMMARIES=("${RESULTS}"/*_detailed_summary.txt)
-MACHINE_SUMMARIES=("${RESULTS}"/*.sum)
-
-if [[ ${#SUMMARIES[@]} -eq 0 || ${#MACHINE_SUMMARIES[@]} -eq 0 ]]; then
-
-    echo "ERROR: Expected OMArk summary files not found"
-
-    exit 1
-
-fi
-
-for FILE in "${SUMMARIES[@]}" "${MACHINE_SUMMARIES[@]}"; do
-
-    if [[ ! -s "${FILE}" ]]; then
-
-        echo "ERROR: Empty summary file: ${FILE}"
-
-        exit 1
-
-    fi
-
-done
-
-echo "OMArk output check passed"
-
+echo "OMArk completed: $(date)"
 
 #####  print final results
 echo
@@ -3107,62 +2964,33 @@ echo "============================================================"
 echo "OMArk detailed summary"
 echo "============================================================"
 
-for FILE in "${SUMMARIES[@]}"; do
-
-    echo "${FILE}"
-    cat "${FILE}"
-
-done
-
+cat "${RESULTS}"/*_detailed_summary.txt
 
 echo
 echo "============================================================"
 echo "OMArk machine-readable summary"
 echo "============================================================"
 
-for FILE in "${MACHINE_SUMMARIES[@]}"; do
-
-    echo "${FILE}"
-    cat "${FILE}"
-
-done
-
+cat "${RESULTS}"/*.sum
 
 echo
-echo "============================================================"
-echo "Output files"
-echo "============================================================"
-
-ls -lh "${RESULTS}"
-
-touch "${RESULTS}/.completed"
-
-echo
-echo "============================================================"
-echo "OMArk proteome assessment completed successfully"
+echo "Output directory: ${RESULTS}"
 echo "End time: $(date)"
-echo "============================================================"
+echo "OMArk proteome assessment completed successfully"
 ```
 
 Inspect the results when finished:
 ```sh
-# 1. define directories
+# 1. define output directory
 PROJECT="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo"
-OUTDIR="${PROJECT}/annotation/annotation_qc/funannotate_v2/omark"
-RESULTS="${OUTDIR}/Gloydius_ussuriensis_funannotate_v2"
+OUTDIR="${PROJECT}/annotation/annotation_qc/funannotate_v2_no_genemark/omark"
+RESULTS="${OUTDIR}/Gloydius_ussuriensis_funannotate_v2_no_genemark"
 
-# 2. inspect output files
-ls -lh "${RESULTS}"
-
-# 3. retrieve detailed OMArk summary
+# 2. inspect OMArk detailed summary
 cat "${RESULTS}"/*_detailed_summary.txt
 
-# 4. retrieve machine-readable summary
+# 3. inspect machine-readable summary
 cat "${RESULTS}"/*.sum
-
-# 5. inspect selected taxonomic lineage
-cat "${RESULTS}"/*.tax
-
-# 6. inspect protein-level classifications
-head -n 30 "${RESULTS}"/*.ump
 ```
+
+The OMARk outputs will tell us that the OMARk completeness is 94.39 % (89.57% single copy and 4.82% duplicated), based on Colubroidea as a reference clade.  
