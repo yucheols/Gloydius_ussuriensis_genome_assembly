@@ -14,10 +14,10 @@
 
 # ===================================================================================
 # compleasm assessment of G. ussuriensis proteome output from funannotate predict v2
-# 
+#
 # lineage: sauropsida_odb12
 # expected BUSCO orthologs: 6118
-# expected protein sequences: 29623
+# expected protein sequences: 22226
 #
 # purpose:
 #   assess the completeness of the revised structural
