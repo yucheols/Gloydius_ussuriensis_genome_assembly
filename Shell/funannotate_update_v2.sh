@@ -35,7 +35,6 @@ trap 'rm -rf "$TMPDIR"' EXIT
 outdir="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/funannotate_v2_no_genemark"
 
 # run funannotate update
-# run funannotate update
 funannotate update \
     -i "${outdir}" \
     --left "${outdir}/training/left.fq.gz" \
