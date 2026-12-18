@@ -2995,7 +2995,50 @@ cat "${RESULTS}"/*.sum
 
 The OMARk outputs will tell us that the OMARk completeness is 94.39 % (89.57% single copy and 4.82% duplicated), based on Colubroidea as a reference clade. The "species composition" output will also tell us that the "main species" is the Crotalinae, with the number of associated query proteins at 18,462 (83.06%). 
 
-Based on both our protein BUSCO and OMARk outputs, we have sufficient evidence to move forward to the `update` step. Run the script below.
+Based on both our protein BUSCO and OMARk outputs, we have sufficient evidence to move forward to the `update` step. First, run the script below to copy over the files that need to be supplied to `funannotate update`:
+```sh
+# 1. define directories
+PROJECT="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo"
+OLD="${PROJECT}/annotation/funannotate/training"
+NEW="${PROJECT}/annotation/funannotate_v2_no_genemark/training"
+PASADB="Gloydius_ussuriensis_AMNH_21010_pasa"
+
+mkdir -p "${NEW}/normalize" "${NEW}/pasa"
+
+# 2. copy RNA-seq and transcript evidence
+cp -vL --reflink=auto --sparse=always \
+    "${OLD}/left.fq.gz" \
+    "${OLD}/right.fq.gz" \
+    "${OLD}/funannotate_train.trinity-GG.fasta" \
+    "${OLD}/funannotate_train.stringtie.gtf" \
+    "${OLD}/funannotate_train.coordSorted.bam" \
+    "${OLD}/funannotate_train.transcripts.gff3" \
+    "${NEW}/"
+
+# 3. copy normalized RNA-seq reads
+cp -vL --reflink=auto --sparse=always \
+    "${OLD}/normalize/left.norm.fq" \
+    "${OLD}/normalize/right.norm.fq" \
+    "${NEW}/normalize/"
+
+# 4. copy PASA SQLite database
+cp -v --reflink=auto --sparse=always \
+    "${OLD}/pasa/${PASADB}" \
+    "${NEW}/pasa/"
+
+# 5. create updated PASA configuration
+sed "s|^DATABASE=.*|DATABASE=${NEW}/pasa/${PASADB}|" \
+    "${OLD}/pasa/alignAssembly.txt" \
+    > "${NEW}/pasa/alignAssembly.txt"
+
+# 6. inspect copied files
+ls -lh "${NEW}"
+ls -lh "${NEW}/normalize"
+ls -lh "${NEW}/pasa"
+
+grep '^DATABASE=' "${NEW}/pasa/alignAssembly.txt"
+```
+
 ```sh
 #!/bin/bash
 #SBATCH --job-name=funannotate_update_no_genemark
@@ -3036,6 +3079,11 @@ outdir="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation
 # run funannotate update
 funannotate update \
     -i "${outdir}" \
+    --left "${outdir}/training/left.fq.gz" \
+    --right "${outdir}/training/right.fq.gz" \
+    --left_norm "${outdir}/training/normalize/left.norm.fq" \
+    --right_norm "${outdir}/training/normalize/right.norm.fq" \
+    --trinity "${outdir}/training/funannotate_train.trinity-GG.fasta" \
     --pasa_config "${outdir}/training/pasa/alignAssembly.txt" \
     --cpus "${SLURM_CPUS_PER_TASK}"
 ``` 

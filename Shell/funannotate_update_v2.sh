@@ -35,7 +35,13 @@ trap 'rm -rf "$TMPDIR"' EXIT
 outdir="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/annotation/funannotate_v2_no_genemark"
 
 # run funannotate update
+# run funannotate update
 funannotate update \
     -i "${outdir}" \
+    --left "${outdir}/training/left.fq.gz" \
+    --right "${outdir}/training/right.fq.gz" \
+    --left_norm "${outdir}/training/normalize/left.norm.fq" \
+    --right_norm "${outdir}/training/normalize/right.norm.fq" \
+    --trinity "${outdir}/training/funannotate_train.trinity-GG.fasta" \
     --pasa_config "${outdir}/training/pasa/alignAssembly.txt" \
     --cpus "${SLURM_CPUS_PER_TASK}"
