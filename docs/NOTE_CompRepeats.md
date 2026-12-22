@@ -1,1 +1,2 @@
 ## Comparative repeat landscapes among different viperid species
+We included several viperid species in this project as comparative taxa. For example, see the [chromosomal macrosynteny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/12_ChromosomeSynteny.md#12-chromosomal-macrosynteny) analysis.
