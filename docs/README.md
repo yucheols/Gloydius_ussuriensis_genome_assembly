@@ -17,7 +17,7 @@ __Note:__ I created this documentation in the hopes that my friends and future R
    - [Rerunning `funannotate predict` with modified parameters and protein evidence](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/NOTE_funannotate_predict_v2.md#re-running-funannotate-gene-prediction-with-modified-parameters-and-supplied-protein-evidence)
    - [Comparative repeat landscape annotation among viperids using `Earl Grey`](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/NOTE_CompRepeats.md#comparative-repeat-landscapes-among-different-viperid-species)
 10. __[Curation of annotated toxin genes](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/09_ToxinAnnotationEval.md#9-post-hi-c-finalizing-toxin-gene-annotation)__
-11. __[Toxin gene microsynteny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/10_ToxinGeneAnalyses.md#10-toxin-gene-evolution)__
+11. __[Toxin gene microsynteny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/10_ToxinGeneSynteny.md#10-toxin-gene-microsynteny)__
 12. __[Toxin gene phylogeny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/11_ToxinPhylogeny.md#11-toxin-gene-phylogeny)__
 13. __[Chromosomal synteny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/12_ChromosomeSynteny.md#12-chromosomal-macrosynteny)__  
 14. __[Historical demography](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/13_Demography.md#13-demographic-history-using-psmc)__
