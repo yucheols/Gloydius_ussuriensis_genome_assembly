@@ -1241,7 +1241,7 @@ Our curated core set contains 17 SVMP candidates and five venom PLA2 candidates.
 
 Note that PLA2-5 and PLA2-6 have identical CDS sequences but are located at distinct genomic loci approximately 10 kb apart. We already decided to retain both annotations in the core set. Also, all five core venom PLA2 candidates and the disrupted PLA2-4 gene model are located on chromosome 16. The PLA2 inhibitor-like gene is located on chromosome 10.
 
-For SVMP, our core set contains 17 candidates located on chromosome 9. The nonredundant set contains 19 candidate gene models, including models that were excluded from the core set during our previous annotation curation.
+For SVMPs, our curated core set contains 17 candidates located on chromosome 9. The nonredundant annotation contains 19 gene models, including SVMP-16 and SVMP-17, which we previously classified as overlapping predictions representing one unresolved genomic region. Both models were excluded from the core candidate set.
 
 ##### C. adamanteus
 The published toxin annotation contains 23 SVMP annotations, all of which are located on Cadam_mi-1. The PLA2 family contains five annotated gene models (PLA2-A through PLA2-E), all of which are located on Cadam_mi-8.
@@ -1317,3 +1317,5 @@ We will compare entire clusters only where we can establish the corresponding in
 We can begin the shared inventory while the individual *C. adamanteus* PLA2 assignments and the *N. naja* comparisons remain unresolved. For *G. shedaoensis*, we will keep the divergent PLA2 homolog (G00046) and the potentially merged model (G00049) in separate review categories. Each unresolved decision affects only the relevant record or comparison.
 
 We will distinguish source identifiers, genomic loci and tree tips in the inventory. For each record, we will document map inclusion, tree inclusion and the reason for any exclusion. Once the records for a family have been reviewed, the map and [gene tree](11_ToxinPhylogeny.md) can proceed in parallel.
+
+Our primary objective is to characterize the genomic organization, conservation of microsynteny, and evolutionary relationships of these two gene families. Given that we are comparing individual reference genome assemblies, observed differences in gene copy number and cluster organization will not automatically be interpreted as fixed species-level differences or evidence of evolutionary gene gain or loss. Furthermore, our genomic annotations represent candidate toxin-associated genes whose expression and biological functions have not been experimentally established in *G. ussuriensis*.
