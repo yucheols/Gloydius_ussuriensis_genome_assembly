@@ -1319,3 +1319,12 @@ We can begin the shared inventory while the individual *C. adamanteus* PLA2 assi
 We will distinguish source identifiers, genomic loci and tree tips in the inventory. For each record, we will document map inclusion, tree inclusion and the reason for any exclusion. Once the records for a family have been reviewed, the map and [gene tree](11_ToxinPhylogeny.md) can proceed in parallel.
 
 Our primary objective is to characterize the genomic organization, conservation of microsynteny, and evolutionary relationships of these two gene families. Given that we are comparing individual reference genome assemblies, observed differences in gene copy number and cluster organization will not automatically be interpreted as fixed species-level differences or evidence of evolutionary gene gain or loss. Furthermore, our genomic annotations represent candidate toxin-associated genes whose expression and biological functions have not been experimentally established in *G. ussuriensis*.
+
+### Step 2: Gene model reconciliation
+
+#### C. adamanteus
+The primary genome assembly of *C. adamanteus* contains five PLA2 annotations (PLA2-A through PLA2-E) and 23 SVMP annotations. However, Nachtigall et al. (2025) reported three PLA2 and 23 SVMP venom genes in the primary assembly (Table 2).
+
+One important consideration here is that Nachtigall et al. (2025) incorporated relative venom-gland expression and proteomic evidence into their definition of venom genes. Consequently, the number of annotated gene family members may differ from the number of reported venom genes.
+
+We will preserve the original annotation identifiers and distinguish the published venom gene counts from our broader genomic annotation inventory. The individual correspondence between the five PLA2 annotations and the three reported venom genes remains unresolved.
