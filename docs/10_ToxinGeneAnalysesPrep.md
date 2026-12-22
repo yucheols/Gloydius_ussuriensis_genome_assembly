@@ -1,5 +1,5 @@
-## 10) Toxin gene microsynteny
-In this section, we will investigate the chromosomal microsynteny and phylogenetic relationships of two major snake venom components: snake venom metalloproteinases (SVMPs) and phospholipases A2 (PLA2s). In addition to our focal species, *Gloydius ussuriensis*, we will use four comparison taxa: *G. shedaoensis*, *Crotalus adamanteus*, *Cerastes gasperettii*, and *Naja naja*.
+## 10) Preparation for toxin gene analyses
+In this section, we will focus on data preparation to investigate the chromosomal microsynteny and phylogenetic relationships of two major snake venom components: snake venom metalloproteinases (SVMPs) and phospholipases A2 (PLA2s). In addition to our focal species, *Gloydius ussuriensis*, we will use four comparison taxa: *G. shedaoensis*, *Crotalus adamanteus*, *Cerastes gasperettii*, and *Naja naja*.
 
 For *G. ussuriensis*, we will use our previously curated ToxCodAn-Genome annotations. For *C. adamanteus*, *C. gasperettii*, and *N. naja*, we will leverage published toxin gene annotations and/or genomic coordinate catalogs. For *G. shedaoensis*, we will use the ToxCodAn-Genome predictions I generated, supplemented by homology-based searches and the general genome annotation.
 
@@ -1328,3 +1328,42 @@ The primary genome assembly of *C. adamanteus* contains five PLA2 annotations (P
 One important consideration here is that Nachtigall et al. (2025) incorporated relative venom-gland expression and proteomic evidence into their definition of venom genes. Consequently, the number of annotated gene family members may differ from the number of reported venom genes.
 
 We will preserve the original annotation identifiers and distinguish the published venom gene counts from our broader genomic annotation inventory. The individual correspondence between the five PLA2 annotations and the three reported venom genes remains unresolved.
+
+#### G. shedaoensis
+##### PLA2
+Based on our preliminary assessment in Step 1, the two ToxCodAn-Genome PLA2 predictions and four PLA2-associated Liftoff gene models represent five distinct annotation groups within the same chromosomal region. The apparent discrepancy is explained by PLA2-2 and Gshe_Contig255_G00047 representing the same genomic locus. Our preliminary classification therefore consists of three putative venom PLA2 candidates, one divergent PLA2 homolog, and one potentially merged gene model requiring further curation. The additional distant PLA2-associated hit remains unclassified and is excluded from the preliminary cluster count. We will retain G. shedaoensis for comparative PLA2 microsynteny, subject to confirmation of conserved flanking genes and final gene model assessment.
+
+##### SVMP
+The initial ToxCodAn-Genome run using the full genome assembly recovered seven SVMP annotations representing six provisional loci, including annotations on two unplaced scaffolds. In contrast, the chromosome-only run recovered one intact SVMP annotation. Our subsequent assessment of the general genome annotation identified an additional partial SVMP homolog (Gshe_Contig7_G00267) near the chromosome boundary. Given the possibility that the assembled chromosome terminates within the SVMP cluster, we cannot reliably establish the complete SVMP copy number or cluster organization in this assembly. The partial gene model will remain unclassified with respect to pseudogene status. We will therefore exclude G. shedaoensis from comparative SVMP microsynteny while retaining the species for independent phylogenetic assessment.
+
+#### C. gasperettii
+##### PLA2
+Mochales-Riaño et al. (2025) reported two tandem venom PLA2 genes (PLA2-gD and PLA2-gC) within a genomic region containing the nonvenom PLA2 paralogs PLA2-g2E and PLA2-g2F (Fig. 4C). Our previous examination of the general genome annotation identified four PLA2-associated gene models within the corresponding region.
+
+| Gene ID | Current classification |
+|---|---|
+| gene-23184 | Putative PLA2G2E homolog |
+| CG-PLA2-gD | Published venom PLA2 |
+| CG-PLA2-gC | Published venom PLA2 |
+| Pla2g2F | PLA2G2F homolog |
+
+The initial microsynteny figure displayed three PLA2 family annotations as candidate venom genes. Subsequent examination of the annotation revealed that the region also contains neighboring PLA2 family members. We will therefore recognize two published venom PLA2 genes in C. gasperettii, consistent with Mochales-Riaño et al. (2025). The remaining PLA2-associated gene models will be distinguished from the published venom gene set.
+
+##### SVMP
+The curated genome annotation contains 13 tandem SVMP gene models, consistent with the number reported by Mochales-Riaño et al. (2025)(Fig. 4A). An additional ancestor-like SVMP gene model (rna-SVMP-ancestor-1)
+occurs on a separate chromosome and will be considered separately from the venom SVMP cluster.
+
+We will retain C. gasperettii for both PLA2 and SVMP comparative microsynteny and phylogenetic analyses.
+
+#### N. naja
+
+##### PLA2
+Suryamohan et al. (2020) reported two group I venom PLA2 genes in the Indian cobra genome. However, the authors also reported group II PLA2 homologs in the same genome (Supplementary Fig. 2c). This distinction is important because our comparative analysis focuses on the genomic organization and evolutionary relationships of group II PLA2 genes. Mochales-Riaño et al. (2025) also included N. naja in their comparative PLA2 microsynteny analysis (Fig. 4C). Our preliminary assessment of the general genome annotation identified the corresponding flanking genes OTUD3 and MUL1, as well as a PLA2G2F homolog. The previously identified coordinate discrepancy involving the
+two group I venom PLA2 genes therefore does not directly affect our comparison of the group II PLA2 region.
+
+We will retain N. naja as a conditional comparative reference for group II PLA2 microsynteny and phylogeny. The two published group I venom PLA2 genes will be excluded from both analyses.
+
+##### SVMP
+Suryamohan et al. (2020) reported eight clustered SVMP gene models, six of which were annotated as having complete ORFs and two as having incomplete ORFs. Our previous assessment of the general genome annotation also identified six provisional SVMP homologs. Although these counts are consistent, the correspondence between individual gene models in the published toxin catalog and the local genome annotation remains unresolved.
+
+We will retain N. naja for SVMP phylogenetic assessment. Its inclusion in comparative microsynteny will remain conditional on reconciliation of the published and local annotations and confirmation of the corresponding genomic interval. The incomplete gene models will be documented separately.
