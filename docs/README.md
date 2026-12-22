@@ -16,14 +16,15 @@ __Note:__ I created this documentation in the hopes that my friends and future R
 8. __[Genome annotation](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/08_Annotation.md#8-genome-annotation)__
    - [Rerunning `funannotate predict` with modified parameters and protein evidence](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/NOTE_funannotate_predict_v2.md#re-running-funannotate-gene-prediction-with-modified-parameters-and-supplied-protein-evidence)
    - [Comparative repeat landscape annotation among viperids using `Earl Grey`](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/NOTE_CompRepeats.md#comparative-repeat-landscapes-among-different-viperid-species)
-10. __[Curation of annotated toxin genes](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/09_ToxinAnnotationEval.md#9-post-hi-c-finalizing-toxin-gene-annotation)__
-11. __[Toxin gene microsynteny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/10_ToxinGeneSynteny.md#10-toxin-gene-microsynteny)__
-12. __[Toxin gene phylogeny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/11_ToxinPhylogeny.md#11-toxin-gene-phylogeny)__
-13. __[Chromosomal synteny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/12_ChromosomeSynteny.md#12-chromosomal-macrosynteny)__  
-14. __[Historical demography](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/13_Demography.md#13-demographic-history-using-psmc)__
+9. __[Curation of annotated toxin genes](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/09_ToxinAnnotationEval.md#9-post-hi-c-finalizing-toxin-gene-annotation)__
+10. __[Preparation for toxin gene analyses](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/10_ToxinGeneAnalysesPrep.md#10-preparation-for-toxin-gene-analyses)__
+11. __[Toxin gene microsynteny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/11_ToxinGeneSynteny.md#11-toxin-gene-microsynteny)__
+12. __[Toxin gene phylogeny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/12_ToxinPhylogeny.md#12-toxin-gene-phylogeny)__
+13. __[Chromosomal synteny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/13_ChromosomeSynteny.md#13-chromosomal-macrosynteny)__  
+14. __[Historical demography](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/14_Demography.md#14-demographic-history-using-psmc)__
     - [PSMC parameter sensitivity test](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/NOTE_PSMC_SensitivityTest.md#psmc-parameter-sensitivity-test)  
-15. __[Circos plot](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/14_CircosPlot.md#14-circos-plot)__
-16. __[Repeat landscape plot](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/15_PlotRepeats.md#15-plotting-the-repeat-landscape)__
-17. __[Mitogenome assembly](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/16_MitoAssembly.md#16-mitogenome-assembly)__
+15. __[Circos plot](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/15_CircosPlot.md#15-circos-plot)__
+16. __[Repeat landscape plot](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/16_PlotRepeats.md#16-plotting-the-repeat-landscape)__
+17. __[Mitogenome assembly](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/17_MitoAssembly.md#17-mitogenome-assembly)__
 
 
