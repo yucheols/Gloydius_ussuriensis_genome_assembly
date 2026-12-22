@@ -1252,7 +1252,9 @@ The published toxin annotation contains 23 SVMP annotations, all of which are lo
 | PLA2-D | 375 |
 | PLA2-E | 471 |
 
-These five annotations appear to include both venom-associated and nonvenom PLA2 homologs. We expect three venom PLA2 candidates, but their identities need to be verified before finalizing the toxin gene inventory. The original SVMP identifiers also contain suffixes that may correspond to differences in protein domain architecture. These will be examined during SVMP classification.
+These five annotations appear to include both venom-associated and nonvenom PLA2 homologs. We will retain all of them for now.
+
+The original SVMP identifiers also contain suffixes that may correspond to differences in protein domain architecture. These will be examined during SVMP classification.
 
 ##### C. gasperettii
 The curated genome annotation contains 13 SVMP gene models located on CM101933.1. An additional SVMP ancestor-like gene model (rna-SVMP-ancestor-1) is located on a separate chromosome and will be considered separately from the venom SVMP cluster.
@@ -1292,49 +1294,24 @@ These are preliminary annotation inventories and should not yet be interpreted a
 
 For *G. ussuriensis*, the table only includes the curated core SVMP and venom PLA2 sets. Disrupted models and other homologs will be considered separately during gene model reconciliation. For *G. shedaoensis*, the additional SVMP annotations on unplaced scaffolds are not included in the chromosomal counts above. Given the apparent incomplete resolution of the SVMP cluster of *G. shedaoensis*, I will use different taxon sets for SVMP and PLA2 microsynteny.
 
-| Species | SVMP microsynteny | PLA2 microsynteny |
-|---|---|---|
-| G. ussuriensis | Include | Include |
-| G. shedaoensis | Exclude | Include |
-| C. adamanteus | Include | Include |
-| C. gasperettii | Include | Include |
-| N. naja | Pending coordinate validation | Pending coordinate validation |
+#### Comparative scope
+
+| Reference | Group II PLA2 map | Group II PLA2 tree | SVMP map | SVMP tree |
+|---|---|---|---|---|
+| *G. ussuriensis* | Main | Main | Main | Main |
+| *G. shedaoensis* | Main | Main | Exclude | Main |
+| *C. adamanteus* | Main | Main | Main | Main |
+| *C. gasperettii* | Main | Main | Main | Main |
+| *N. naja* | Conditional | Conditional | Conditional | Main |
+| **Planned main set** | **4** | **4** | **3** | **5** |
+
+“Main” identifies a planned comparison subject to quality review. For *N. naja*, the PLA2 tree requires evidence for a group II homolog, and each map requires evidence for the corresponding interval. We will assess these conditional entries independently. We will report the final number of assemblies represented in each panel and the number of sequences in each tree separately.
+
+We will compare entire clusters only where we can establish the corresponding interval and identify flanking genes on both sides. The *G. shedaoensis* SVMP cluster appears incompletely assembled near a chromosome boundary. We will leave its total copy number unresolved and retain reliable individual homologs for phylogenetic review.
 
 This gives us four species for SVMP microsynteny and five species for PLA2 microsynteny. The exclusion of *G. shedaoensis* from SVMP microsynteny is based on the apparent incomplete assembly of the specific genomic region under investigation, rather than the overall quality of the genome assembly. The PLA2 cluster appears to be considerably better resolved, and retaining this species is particularly useful given its phylogenetic proximity to our focal species. For context, four venom PLA2 isoforms have previously been reported for *G. intermedius*. However, counts obtained from venom-derived sequences should not be directly equated with genomic toxin gene copy numbers.
 
-#### Remaining tasks before proceeding to Step 2
-At this point, most reference preparation and preliminary annotation inspection have now been completed. However, there are two things we need to resolve before establishing our initial toxin sequence datasets:
+#### Decisions carried into Step 2
+We can begin the shared inventory while the individual *C. adamanteus* PLA2 assignments and the *N. naja* comparisons remain unresolved. For *G. shedaoensis*, we will keep the divergent PLA2 homolog (G00046) and the potentially merged model (G00049) in separate review categories. Each unresolved decision affects only the relevant record or comparison.
 
-1) Verify which of the five published PLA2 annotations of *C. adamanteus* correspond to venom-associated PLA2s and which correspond to other PLA2 family members.
-
-2) Reconcile the published SVMP and PLA2 gene coordinates of *N. naja* with our locally available genome assembly and general genome annotation.
-
-The additional PLA2 homologs identified in *G. shedaoensis* will be examined further during the standardized homology searches and gene classification steps. In particular, we will need to determine the identity of Gshe_Contig255_G00046 and resolve the structure of Gshe_Contig255_G00049. We will also identify conserved flanking genes around the SVMP and PLA2 clusters during subsequent microsynteny analyses.
-
-### Step 2: Extract existing SVMP and PLA2 gene models and sequences
-
-(To be conducted.)
-
-In this step, we will extract existing SVMP and PLA2 gene models and their associated coding and protein sequences from the reference data prepared in Step 1.
-
-These sequences will serve as starting material for standardized homology searches, which will be used to reconcile existing annotations and identify additional toxin homologs.
-
-We will retain the original gene identifiers throughout this process to facilitate tracking of gene models across different annotation sources.
-
-The downstream workflow will broadly consist of:
-
-1) Extraction of existing toxin gene models and associated sequences.
-
-2) Construction of a common toxin and related nontoxin query dataset.
-
-3) Standardized homology searches against the selected reference genomes.
-
-4) Reconciliation and targeted curation of toxin gene models, including identification of redundant, incomplete, and disrupted annotations.
-
-5) Classification of SVMP and PLA2 genes based on their protein sequences, domain architectures, and phylogenetic relationships.
-
-6) Identification of conserved flanking genes and comparative chromosomal microsynteny.
-
-For SVMPs, we will distinguish P-I, P-II, and P-III proteins where their domain architectures can be reliably established. For PLA2s, we will distinguish the major evolutionary groups, venom-associated and nonvenom homologs, and relevant mature-protein residue classifications.
-
-We will primarily focus on describing differences in the genomic organization of these two major toxin gene families. Given that we are comparing individual reference genome assemblies, differences in gene copy number and cluster organization will not automatically be interpreted as fixed species-level differences or evidence of evolutionary gene gain or loss.
+We will distinguish source identifiers, genomic loci and tree tips in the inventory. For each record, we will document map inclusion, tree inclusion and the reason for any exclusion. Once the records for a family have been reviewed, the map and [gene tree](11_ToxinPhylogeny.md) can proceed in parallel.
