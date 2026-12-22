@@ -11,6 +11,8 @@ As explained below, our preliminary investigation revealed that the SVMP gene cl
 
 ### Step 0: Set up directory structure and link relevant data
 The directory name we will use here is `toxin_microsynteny_v2`. This is a second version because I ended up scrapping the initial workflow I built. Run the script below to set up our directory structure and link existing data to the new workflow. This can be run directly on Mendel.
+
+**Note (December 22, 2026):** For the final comparative microsynteny analyses, we will use the updated [funannotate v2 structural annotation](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/NOTE_funannotate_predict_v2.md#re-running-funannotate-gene-prediction-with-modified-parameters-and-supplied-protein-evidence) generated without GeneMark for *G. ussuriensis*. The directory setup below reflects the original annotation used during our preliminary investigation. We will update the corresponding symbolic link and repeat the assembly-annotation compatibility checks once the revised structural annotation is available. Our previously curated ToxCodAn-Genome annotations will be retained.
 ```sh
 #!/bin/bash
 
@@ -1225,7 +1227,7 @@ PY
 Below are species-specific observations.
 
 ##### G. ussuriensis
-Our curated core set contains 17 SVMPs and five venom PLA2 candidates. The apparent recovery of an additional PLA2 annotation from the GTF is explained by the inclusion of PLA2-1, which we previously reclassified as PLA2I-like-1. Its original identifier was preserved in the GTF, but this gene should not be included in the venom PLA2 counts.
+Our curated core set contains 17 SVMP candidates and five venom PLA2 candidates. The apparent recovery of an additional PLA2 annotation from the GTF is explained by the inclusion of PLA2-1, which we previously reclassified as PLA2I-like-1. Its original identifier was preserved in the GTF, but this gene should not be included in the venom PLA2 counts.
 
 | Gene ID | CDS length (bp) | Current classification |
 |---|---:|---|
@@ -1237,7 +1239,7 @@ Our curated core set contains 17 SVMPs and five venom PLA2 candidates. The appar
 | PLA2-6 | 417 | Core PLA2 candidate |
 | PLA2-7 | 417 | Core PLA2 candidate |
 
-Note that PLA2-5 and PLA2-6 have identical CDS sequences but are located at distinct genomic loci approximately 10 kb apart. We already decided to retain both annotations in the core set. ALso, all five core venom PLA2 candidates and the disrupted PLA2-4 gene model are located on chromosome 16. The PLA2 inhibitor-like gene is located on chromosome 10.
+Note that PLA2-5 and PLA2-6 have identical CDS sequences but are located at distinct genomic loci approximately 10 kb apart. We already decided to retain both annotations in the core set. Also, all five core venom PLA2 candidates and the disrupted PLA2-4 gene model are located on chromosome 16. The PLA2 inhibitor-like gene is located on chromosome 10.
 
 For SVMP, our core set contains 17 candidates located on chromosome 9. The nonredundant set contains 19 candidate gene models, including models that were excluded from the core set during our previous annotation curation.
 
@@ -1277,18 +1279,20 @@ One issue we need to resolve here is that the genomic sequence identifiers and g
 
 For example, ScVE01q_344;HRSCAF=411 corresponds to the NCBI sequence SOZL01000342.1 based on the FASTA header. However, the coordinates of the two published venom PLA2 gene models do not directly correspond to the gene models identified in the local general genome annotation.
 
-So, we will need to reconcile the published toxin gene coordinates with our local genome assembly and annotation before extracting gene models or conducting comparative microsynteny.
+One important consideration here is that group I and group II PLA2 genes occupy different genomic loci (Bayona-Serrano et al. 2023). Therefore, the two published group I venom PLA2 genes of *N. naja* are outside the scope of our group II PLA2 comparison.
+
+The inclusion of *N. naja* in comparative microsynteny will be evaluated separately for each gene family. Any unresolved coordinate discrepancies will be documented during subsequent gene model reconciliation.
 
 #### Summary of preliminary toxin gene inventories and taxon selection
 Based on our preliminary investigation, the initial SVMP and PLA2 inventories can be summarized like so:
 
-| Species | SVMP candidates | Venom PLA2 candidates | Annotation source |
-|---|---:|---:|---|
-| G. ussuriensis | 17 | 5 | Curated core set |
-| G. shedaoensis | 1 intact + 1 partial (chromosomal) | 3 (provisional) | ToxCodAn, Liftoff, and tBLASTn |
-| C. adamanteus | 23 | 3 (provisional) | Published toxin annotation |
+| Species | SVMP records | PLA2 records | Annotation source |
+|---|---|---|---|
+| G. ussuriensis | 17 core candidates | 5 core candidates | Curated core set |
+| G. shedaoensis | 1 intact + 1 partial (chromosomal) | 3 provisional candidates | ToxCodAn, Liftoff, and tBLASTn |
+| C. adamanteus | 23 | 5 annotated, 3 reported as venom genes | Published toxin annotation |
 | C. gasperettii | 13 | 2 | Published curated annotation |
-| N. naja | 8 (6 complete + 2 incomplete) | 2 | Published toxin catalog |
+| N. naja | 8 (6 complete + 2 incomplete) | 2 group I genes | Published toxin catalog |
 
 These are preliminary annotation inventories and should not yet be interpreted as directly comparable estimates of complete genomic toxin repertoires.
 
@@ -1308,8 +1312,6 @@ For *G. ussuriensis*, the table only includes the curated core SVMP and venom PL
 “Main” identifies a planned comparison subject to quality review. For *N. naja*, the PLA2 tree requires evidence for a group II homolog, and each map requires evidence for the corresponding interval. We will assess these conditional entries independently. We will report the final number of assemblies represented in each panel and the number of sequences in each tree separately.
 
 We will compare entire clusters only where we can establish the corresponding interval and identify flanking genes on both sides. The *G. shedaoensis* SVMP cluster appears incompletely assembled near a chromosome boundary. We will leave its total copy number unresolved and retain reliable individual homologs for phylogenetic review.
-
-This gives us four species for SVMP microsynteny and five species for PLA2 microsynteny. The exclusion of *G. shedaoensis* from SVMP microsynteny is based on the apparent incomplete assembly of the specific genomic region under investigation, rather than the overall quality of the genome assembly. The PLA2 cluster appears to be considerably better resolved, and retaining this species is particularly useful given its phylogenetic proximity to our focal species. For context, four venom PLA2 isoforms have previously been reported for *G. intermedius*. However, counts obtained from venom-derived sequences should not be directly equated with genomic toxin gene copy numbers.
 
 #### Decisions carried into Step 2
 We can begin the shared inventory while the individual *C. adamanteus* PLA2 assignments and the *N. naja* comparisons remain unresolved. For *G. shedaoensis*, we will keep the divergent PLA2 homolog (G00046) and the potentially merged model (G00049) in separate review categories. Each unresolved decision affects only the relevant record or comparison.
