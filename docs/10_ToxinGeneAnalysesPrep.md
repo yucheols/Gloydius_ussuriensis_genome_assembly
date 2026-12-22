@@ -1316,7 +1316,7 @@ We will compare entire clusters only where we can establish the corresponding in
 #### Decisions carried into Step 2
 We can begin the shared inventory while the individual *C. adamanteus* PLA2 assignments and the *N. naja* comparisons remain unresolved. For *G. shedaoensis*, we will keep the divergent PLA2 homolog (G00046) and the potentially merged model (G00049) in separate review categories. Each unresolved decision affects only the relevant record or comparison.
 
-We will distinguish source identifiers, genomic loci and tree tips in the inventory. For each record, we will document map inclusion, tree inclusion and the reason for any exclusion. Once the records for a family have been reviewed, the map and [gene tree](11_ToxinPhylogeny.md) can proceed in parallel.
+We will distinguish source identifiers, genomic loci and tree tips in the inventory. For each record, we will document map inclusion, tree inclusion and the reason for any exclusion. Once the records for a family have been reviewed, the map and [gene tree](12_ToxinPhylogeny.md) can proceed in parallel.
 
 Our primary objective is to characterize the genomic organization, conservation of microsynteny, and evolutionary relationships of these two gene families. Given that we are comparing individual reference genome assemblies, observed differences in gene copy number and cluster organization will not automatically be interpreted as fixed species-level differences or evidence of evolutionary gene gain or loss. Furthermore, our genomic annotations represent candidate toxin-associated genes whose expression and biological functions have not been experimentally established in *G. ussuriensis*.
 
