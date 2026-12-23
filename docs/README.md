@@ -14,7 +14,7 @@ __Another note:__ You may realize that the workflow outlined below do not strict
 4. __[Contamination screening](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/04_ContamCheck.md#4-contamination-screening)__
 5. __[Draft assembly evaluation](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/05_DraftEval.md#5-draft-assembly-evaluation)__ 
 6. __[Scaffolding through Hi-C data incorporation](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/06_Scaffolding.md#6-scaffolding-through-hi-c-data-incorporation)__
-   - [Characterizing unplaced scaffolds]() 
+   - [Characterizing unplaced scaffolds](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/NOTE_UnplacedScaffolds.md#characterizing-unplaced-scaffolds) 
 7. __[Telomere identification](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/07_Telomere.md#7-telomere-identification)__
 8. __[Genome annotation](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/08_Annotation.md#8-genome-annotation)__
    - [Rerunning `funannotate predict` with modified parameters and protein evidence](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/NOTE_funannotate_predict_v2.md#re-running-funannotate-gene-prediction-with-modified-parameters-and-supplied-protein-evidence)
