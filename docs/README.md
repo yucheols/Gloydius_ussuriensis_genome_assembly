@@ -5,6 +5,8 @@ The genome sequencing was done on the PacBio Revio system (1 SMRT cell) and RNA 
 
 __Note:__ I created this documentation in the hopes that my friends and future RGGS students doing genomics may find it useful. If you have any questions about any parts of the assembly process outlined below, please don't hesitate to email me at yshin@amnh.org or post a question in the "issues" section of the repository.
 
+__Another note:__ You may realize that the workflow outlined below do not strictly follow a "top-to-bottom" order. Rather, it is a reflection of my thought process as I was working through this project (which was all over the place, unfortunately). Therefore, some sections may refer to sections or another documentation that appear later in the workflow, and I tried to link relevant sections in those cases.
+
 ### Workflow
 1. __[A quick sanity check on the dataset](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/01_DataCheck.md#1-a-quick-sanity-check-on-the-dataset)__
 2. __[*k*-mer analysis of raw reads using jellyfish](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/02_KmerJellyfish.md#2-k-mer-analysis-of-raw-reads-using-jellyfish)__
