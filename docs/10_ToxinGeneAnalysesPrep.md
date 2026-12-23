@@ -1367,3 +1367,54 @@ We will retain N. naja as a conditional comparative reference for group II PLA2 
 Suryamohan et al. (2020) reported eight clustered SVMP gene models, six of which were annotated as having complete ORFs and two as having incomplete ORFs. Our previous assessment of the general genome annotation also identified six provisional SVMP homologs. Although these counts are consistent, the correspondence between individual gene models in the published toxin catalog and the local genome annotation remains unresolved.
 
 We will retain N. naja for SVMP phylogenetic assessment. Its inclusion in comparative microsynteny will remain conditional on reconciliation of the published and local annotations and confirmation of the corresponding genomic interval. The incomplete gene models will be documented separately.
+
+### Step 3: Standardized comparative assessment
+
+#### 3.1. Consistency assessment of existing annotations
+Before proceeding with comparative analyses, we assessed the consistency between our preliminary microsynteny results (not visible in the repo) and the updated gene model inventories established in Steps 1 and 2. The preliminary microsynteny figures were generated using an earlier version of our annotation and classification workflow. Consequently, some of the previously displayed gene counts differ
+from our current inventories.
+
+| Species | Previous PLA2 | Current PLA2 | Previous SVMP | Current SVMP |
+|---|---:|---|---:|---|
+| G. ussuriensis | 6 | 5 core | 19 | 17 core |
+| G. shedaoensis | NA | 3 provisional | NA | 1 intact + 1 partial |
+| C. adamanteus | 2 | 5 annotated, 3 published | 23 | 23 |
+| C. gasperettii | 2 | 2 published | 13 | 13 |
+| N. naja | 1 provisional | Group II count unresolved | 6 | 6 complete + 2 incomplete |
+
+For G. ussuriensis, the previous PLA2 figure included the disrupted PLA2-4 gene model. The previous SVMP figure contained 19 annotations, whereas our curated core set contains 17 candidates following the exclusion of two unresolved overlapping predictions.
+
+For C. adamanteus, the previous and current assessments differ in their underlying annotation sources and classification criteria. Direct correspondence between the individual records remains unresolved.
+
+Throughout the subsequent analyses, we will distinguish original annotation records, nonredundant genomic loci, curated candidates, and phylogenetic tree tips. Missing or unresolved observations will be recorded explicitly.
+
+These preliminary counts should not be interpreted as directly comparable estimates of functional venom gene repertoires.
+
+#### 3.2. Cross-species assessment of annotation evidence
+One important consideration in our comparative analyses is that the available genome assemblies differ in their annotation methods and the types of evidence supporting their toxin gene models.
+
+For G. ussuriensis and G. shedaoensis, our assessments primarily rely on genomic annotations, sequence homology, gene model integrity, and genomic context. In contrast, the original genome studies of C. adamanteus, C. gasperettii, and N. naja incorporated additional transcriptomic and/or proteomic evidence into their assessments
+of venom genes.
+
+Furthermore, the criteria used to classify venom genes differ among these studies. Direct comparisons of published venom gene counts may therefore reflect differences in annotation and classification methods in addition to biological differences among reference genomes. Given these considerations, we will use genomic loci as the primary unit of comparison for microsynteny analyses. Evidence of venom-gland expression and protein occurrence in venom will be documented separately where available.
+
+We will also distinguish gene model completeness from experimental evidence of venom function. An intact coding sequence alone does not establish venom function, and the absence of expression data does not establish a lack of expression. All comparisons will be interpreted in the context of the individual reference assemblies and their associated annotation limitations.
+
+#### 3.3. Standardized classification and uncertainty assessment
+Given the differences in genome assemblies, annotation pipelines, and supporting evidence among our five species, we will distinguish the following aspects of each gene annotation.
+
+| Category | Description |
+|---|---|
+| Annotation source | Original annotation pipeline or published gene catalog |
+| Gene model status | Intact, partial, disrupted, redundant, or unresolved |
+| Genomic context | Resolved, incomplete, or uncertain genomic region |
+| Functional evidence | Published experimental evidence, computational prediction, or unresolved |
+| Comparative status | Inclusion, exclusion, or pending assessment for each analysis |
+
+These categories will be evaluated independently because a gene model may be structurally complete while its functional classification or genomic context remains uncertain.
+
+Our preliminary inventory contains 100 source annotation records representing 97 distinct review groups across the five reference genomes. These review groups include unresolved annotations and therefore do not necessarily represent distinct genomic loci. For *G. ussuriensis*, the inventory is consistent with our previously curated core set of five PLA2 and 17 SVMP candidates.
+
+Partial gene models associated with assembly boundaries will remain unclassified with respect to pseudogene status. Similarly, the absence of a gene annotation within an incompletely resolved genomic region will not be interpreted as evidence of evolutionary gene loss.
+
+We will distinguish published venom gene classifications from genomic homology and retain the original annotation identifiers throughout the comparative analyses.
