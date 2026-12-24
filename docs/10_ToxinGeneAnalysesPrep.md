@@ -1418,3 +1418,30 @@ Our preliminary inventory contains 100 source annotation records representing 97
 Partial gene models associated with assembly boundaries will remain unclassified with respect to pseudogene status. Similarly, the absence of a gene annotation within an incompletely resolved genomic region will not be interpreted as evidence of evolutionary gene loss.
 
 We will distinguish published venom gene classifications from genomic homology and retain the original annotation identifiers throughout the comparative analyses.
+
+### Step 4: Finalizing the comparative dataset
+
+#### 4.1. Source identifier reconciliation
+We cross-checked our preliminary inventory against the original annotation records and previously documented gene model assessments.
+
+| Species | Source records | Review groups |
+|---|---:|---:|
+| G. ussuriensis | 27 | 25 |
+| G. shedaoensis | 8 | 7 |
+| C. adamanteus | 28 | 28 |
+| C. gasperettii | 21 | 21 |
+| N. naja | 16 | 16 |
+| Total | 100 | 97 |
+
+All 100 source records could be traced to their respective annotation sources or previous curation decisions. The difference between source records and review groups reflects previously identified alternative, redundant, and overlapping annotations.
+
+One important consideration here is that the original annotation identifiers are not necessarily unique across species. We will therefore preserve the species name and annotation source alongside each original identifier.
+
+For C. gasperettii, the original annotation inventory contained transcript identifiers. Examination of our previous general genome annotation output confirmed the correspondence between the two published PLA2 transcripts and their respective parent genes.
+
+| Transcript ID | Parent gene ID |
+|---|---|
+| rna-CG-PLA2-gD | CG-PLA2-gD |
+| rna-CG-PLA2-gC | CG-PLA2-gC |
+
+The 97 review groups represent our working annotation inventory. The number of distinct genomic loci remains subject to final gene model reconciliation.
