@@ -3,7 +3,7 @@ We previously [soft-masked](https://github.com/yucheols/Gloydius_ussuriensis_gen
 
 We included several viperid species in this project as comparative taxa. For example, see the [chromosomal macrosynteny](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/12_ChromosomeSynteny.md#12-chromosomal-macrosynteny) analysis. We can easily run `Earl Grey` on these genomes to get their respective repeat landscapes.
 
-For example, below is the script for *Crotalus adamanteus*. To apply this to other species, you only need to set the `SPECIES` variable to the correct one.
+For example, below is the script for *Crotalus adamanteus*. To apply this to other species, you only need to set the `SPECIES` variable to the correct one. I ended up using *G. shedaoensis*, *C. adamanteus*, *B. insularis*, and *C. gasperettii*.
 ```sh
 #!/bin/bash
 #SBATCH --job-name=earlGrey_Cada
