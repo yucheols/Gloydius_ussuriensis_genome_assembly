@@ -1371,8 +1371,7 @@ We will retain N. naja for SVMP phylogenetic assessment. Its inclusion in compar
 ### Step 3: Standardized comparative assessment
 
 #### Consistency assessment of existing annotations
-Before proceeding with comparative analyses, we assessed the consistency between our preliminary microsynteny results (not visible in the repo) and the updated gene model inventories established in Steps 1 and 2. The preliminary microsynteny figures were generated using an earlier version of our annotation and classification workflow. Consequently, some of the previously displayed gene counts differ
-from our current inventories.
+Before proceeding with comparative analyses, I assessed the consistency between our preliminary microsynteny results (not visible in the repo) and the updated gene model inventories established in Steps 1 and 2. The preliminary microsynteny figures were generated using an earlier version of our annotation and classification workflow. Consequently, some of the previously displayed gene counts differ from our current inventories.
 
 | Species | Previous PLA2 | Current PLA2 | Previous SVMP | Current SVMP |
 |---|---:|---|---:|---|
@@ -1404,3 +1403,358 @@ Given the differences in genome assemblies, annotation pipelines, and supporting
 | Comparative status | Inclusion, exclusion, or pending assessment for each analysis |
 
 These categories will be evaluated independently because a gene model may be structurally complete while its functional classification or genomic context remains uncertain. Partial gene models associated with assembly boundaries will remain unclassified with respect to pseudogene status. Similarly, the absence of a gene annotation within an incompletely resolved genomic region will not be interpreted as evidence of evolutionary gene loss. We will distinguish published venom gene classifications from genomic homology and retain the original annotation identifiers throughout the comparative analyses.
+
+### Step 4: Consolidate the existing annotation records
+Let's consolidate the existing annotations for both gene families across all five species. We will use the files already linked under `00_reference` folder under the `synteny/toxin_microsynteny_v2` directory.
+
+The script below will generate a single file under 04_curation named `step4_inventory.tsv`.
+
+There a few important decisions:
+- Preserve original annotation identifiers.
+- Combine confirmed duplicate annotations.
+- Retain distinct tandem copies even when their coding sequences are identical.
+- Leave unresolved locus assignments unassigned.
+- Maintain separate microsynteny and phylogeny inclusion statuses.
+
+For G. shedaoensis, this initial inventory covers the chromosomal annotations. For N. naja, the published coordinates will remain separate from the local genome annotation pending reconciliation.
+
+```sh
+# 0. activate conda env
+conda activate funannotate
+
+# 1. construct shared annotation inventory
+python - <<'PY'
+
+import csv
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+from openpyxl import load_workbook
+
+root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/synteny/toxin_microsynteny_v2")
+ref = root / "00_reference"
+out = root / "04_curation" / "step4_inventory.tsv"
+
+U, S, A, C, N = "G_ussuriensis", "G_shedaoensis", "C_adamanteus", "C_gasperettii", "N_naja"
+P, V = "PLA2", "SVMP"
+
+gtf, gff = "toxin_annotation.gtf", "general_annotation.gff3"
+
+
+# 1. Keep one CDS span per gene, preserving GFF3 transcript IDs.
+def models(sp, filename):
+
+    parents, parts, aliases = {}, defaultdict(list), defaultdict(set)
+
+    with (ref / sp / filename).open() as fh:
+
+        for line in fh:
+
+            if line.startswith("##FASTA"):
+                break
+
+            r = line.rstrip().split("\t")
+
+            if len(r) != 9 or r[2] not in ("CDS", "mRNA", "transcript"):
+                continue
+
+            if filename.endswith(".gtf"):
+
+                m = re.search(r'gene_id\s+"((?:PLA2|SVMP)-[^"]+)"', r[8])
+
+                if r[2] != "CDS" or not m:
+                    continue
+
+                ids = [m[1]]
+
+                tx = re.search(r'transcript_id\s+"([^"]+)"', r[8])
+
+                if tx and tx[1] != m[1]:
+                    aliases[m[1]].add(tx[1])
+
+            else:
+
+                a = dict(x.strip().split("=", 1) for x in r[8].split(";") if "=" in x)
+
+                if "Parent" not in a:
+                    continue
+
+                if r[2] != "CDS":
+                    parents[a["ID"]] = a["Parent"]
+                    continue
+
+                ids = a["Parent"].split(",")
+
+            for key in ids:
+
+                parts[key].append((r[0], int(r[3]), int(r[4]), r[6]))
+
+    grouped = defaultdict(list)
+
+    for key, segments in parts.items():
+
+        gene = parents.get(key, key)
+
+        if sp == S and filename == gff:
+            gene = re.sub(r"\.t\d+$", "", gene)
+
+        grouped[gene].extend(segments)
+
+        if key != gene:
+            aliases[gene].add(key)
+
+    result = {}
+
+    for gene, seg in grouped.items():
+
+        if sp == S and filename == gff and gene not in shed:
+            continue
+
+        if sp == C:
+
+            target = r"(?:rna-)?(?:SVMP-(?:[0-9]+|ancestor-1)|CG-PLA2-g[CD])|gene-23184|(?:rna-|gene-)?Pla2g2F"
+
+            if not any(re.fullmatch(target, x, re.I) for x in [gene, *aliases[gene]]):
+                continue
+
+        (chrom, strand), = {(x[0], x[3]) for x in seg}
+
+        span = (chrom, min(x[1] for x in seg), max(x[2] for x in seg), strand)
+
+        result[gene] = (span, "|".join(sorted(aliases[gene])))
+
+    return result
+
+
+# 2. Assign local locus IDs
+rows = []
+
+def add(sp, fam, gene, data, source, role, model="unassessed",
+        context="cluster", evidence="prediction", map_use="planned",
+        tree_use="planned", assigned=True):
+
+    span, aliases = data
+
+    locus = f"{sp}__{gene}" if assigned else "."
+
+    basis = "published_span" if sp == N else "CDS_span"
+
+    rows.append([
+        sp, fam, locus, gene, aliases or ".", source,
+        *span, basis, role, model, context, evidence,
+        map_use, tree_use
+    ])
+
+
+# 3. G. ussuriensis
+core = models(U, "core_candidates.gtf")
+nr = models(U, "curated_nonredundant.gtf")
+
+for gene, data in nr.items():
+
+    fam = gene.split("-")[0]
+
+    if gene == "PLA2-1":
+        continue
+
+    if gene == "PLA2-4":
+
+        add(U, P, gene, data, "nonredundant", "disrupted",
+            "disrupted", map_use="context", tree_use="exclude")
+
+    elif gene in ("SVMP-16", "SVMP-17"):
+
+        add(U, V, gene, data, "nonredundant", "overlap_16_17",
+            "unresolved", "uncertain", map_use="pending",
+            tree_use="exclude", assigned=False)
+
+    elif gene in core:
+
+        add(U, fam, gene, data, "core+nonredundant", "core")
+
+    else:
+
+        raise ValueError(f"Unclassified nonredundant ID: {gene}")
+
+
+# 4. G. shedaoensis
+shed = {
+    "Gshe_Contig255_G00046": "divergent",
+    "Gshe_Contig255_G00047": "alias",
+    "Gshe_Contig255_G00048": "provisional",
+    "Gshe_Contig255_G00049": "possible_merge",
+    "Gshe_Contig7_G00267": "boundary_partial"
+}
+
+tc, lift = models(S, gtf), models(S, gff)
+
+for gene, role in shed.items():
+
+    span, tx = lift[gene]
+
+    if role == "alias":
+
+        if span != tc["PLA2-2"][0]:
+            raise ValueError("PLA2-2 and G00047 have different spans. Review before merging.")
+
+        other = "|".join(filter(None, [gene, tx, tc["PLA2-2"][1]]))
+
+        add(S, P, "PLA2-2", (span, other), "ToxCodAn+Liftoff",
+            "provisional", "intact")
+
+    elif role == "boundary_partial":
+
+        add(S, V, gene, lift[gene], "Liftoff", role, "partial",
+            "incomplete", map_use="exclude", tree_use="pending")
+
+    elif role == "possible_merge":
+
+        add(S, P, gene, lift[gene], "Liftoff", role, "unresolved",
+            map_use="pending", tree_use="pending", assigned=False)
+
+    elif role == "divergent":
+
+        add(S, P, gene, lift[gene], "Liftoff", role, "intact",
+            map_use="context", tree_use="pending")
+
+    else:
+
+        add(S, P, gene, lift[gene], "Liftoff", role, "intact")
+
+add(S, P, "PLA2-1", tc["PLA2-1"], "ToxCodAn",
+    "provisional", "intact")
+
+add(S, V, "SVMP-1", tc["SVMP-1"], "ToxCodAn",
+    "chromosomal", "intact", "incomplete", map_use="exclude")
+
+
+# 5. C. adamanteus and C. gasperettii
+for gene, data in models(A, gtf).items():
+
+    fam = gene.split("-")[0]
+
+    add(A, fam, gene, data, "Nachtigall_2025_primary", "annotated",
+        evidence="unresolved" if fam == P else "published_class")
+
+
+for gene, data in models(C, gff).items():
+
+    ids = (gene + "|" + data[1]).lower()
+
+    src = "Mochales_Riano_2025"
+
+    if "svmp-ancestor" in ids:
+
+        add(C, V, gene, data, src, "ancestor_like",
+            context="outside_cluster", map_use="exclude",
+            tree_use="pending")
+
+    elif "svmp-" in ids or "cg-pla2-" in ids:
+
+        add(C, V if "svmp-" in ids else P, gene, data, src,
+            "published", evidence="published_class")
+
+    else:
+
+        add(C, P, gene, data, src, "neighbor",
+            map_use="context", tree_use="pending")
+
+
+# 6. N. naja published annotation catalog
+wb = load_workbook(
+    ref / N / "Suryamohan_2020_supplementary_tables.xlsx",
+    read_only=True,
+    data_only=True
+)
+
+for r in wb["S6b. VG genes"].iter_rows(min_row=5, max_col=25, values_only=True):
+
+    if not r[4] or r[4] in ("Nana39244", "Nana39246"):
+        continue
+
+    family = str(r[24]).lower()
+
+    status = str(r[13] or "unassessed").strip().lower()
+
+    if "venom metalloproteinase" in family:
+
+        fam, role = V, "catalog_" + status
+
+    elif "phospholipase a2" in family and re.search(r"\bpla2g2(?!\d)|\bgroup\s+II[A-H]?\b", str(r[5]), re.I):
+
+        fam, role = P, "group_II_label"
+
+    else:
+        continue
+
+    span = (r[0], int(r[1]), int(r[2]), r[3])
+
+    add(N, fam, r[4], (span, ""), "Suryamohan_2020_S6b",
+        role, status, "catalog_only", "unresolved",
+        "pending", "pending", False)
+
+wb.close()
+
+
+# 7. Export inventory
+order = [U, S, A, C, N]
+
+rows.sort(key=lambda x: (order.index(x[0]), x[1], x[6], x[7], x[3]))
+
+header = "species family locus_id source_id other_ids source seqid start end strand coord_basis role model_status genomic_context functional_evidence map_status tree_status"
+
+out.parent.mkdir(parents=True, exist_ok=True)
+
+with out.open("w", newline="") as fh:
+
+    writer = csv.writer(fh, delimiter="\t", lineterminator="\n")
+
+    writer.writerow(header.split())
+
+    writer.writerows(rows)
+
+
+# 8. Print summary
+print("Species\tFamily\tRows\tBreakdown")
+
+for sp in order:
+
+    for fam in (P, V):
+
+        counts = Counter(r[11] for r in rows if r[:2] == [sp, fam])
+
+        print(sp, fam, sum(counts.values()),
+              ", ".join(f"{k}={v}" for k, v in counts.items()) or "NO RECORDS",
+              sep="\t")
+
+print(out)
+
+PY
+```
+
+The output will show that all ten species–family combinations match our expectations, totaling 89 inventory entries.
+
+#### Reconcile C. adamanteus annotations
+For this species, discrepancies primarily arise from differences in venom gene classification criteria and haplotype-specific structural variation.
+| Gene family | GTF annotations | Published venom genes | Source of discrepancy |
+|---|---:|---:|---|
+| PLA2 | 5 | 3 | Functional classification criteria |
+| SVMP | 23 | 23 | No discrepancy in primary assembly |
+
+- __PLA2:__ Nachtigall et al. (2025) incorporated venom-gland expression, proteomic evidence, and previous literature into their classification criteria. Only PLA2-A, PLA2-B, and PLA2-C were classified as venom genes. PLA2-D and PLA2-E remain additional genomic homologs with unresolved functional classifications.
+- __Differences between studies:__ Hogan et al. (2024) detected PLA2-B but did not classify it as a toxin, explaining the difference between the previously reported two and currently recognized three venom PLA2 genes.
+- __SVMP:__ All 23 primary assembly annotations agree with the published inventory. Haplotype 1 contains only 17 SVMP genes because of a six-gene deletion, whereas haplotype 2 contains all 23. See supplementary data from [Nachtigall et al. (2025)](https://oup.silverchair-cdn.com/oup/backfile/Content_public/Journal/mbe/42/4/10.1093_molbev_msaf058/2/msaf058_supplementary_data.pdf?Expires=2147483647&Signature=byg-Yi0RqJ63AIhDTwlIWoeuMSXap1vC834GIyHwmYeGYpinx1oTNdvbJhNYLqF5JycTLwCvqCQnKZgPI7CK0QSCcA0w6sHLQzG95lWjvSjPswk9DAKk4qOx0qZFOH4DfPVHAxr~YJPs~Sg0N-zJ3aU9x~csvBgAxy4RSub4CkqqGnzfXnWpsJe-UYPc~MRqeb2aSD8yFQFKZcje2h~6XyAhZze~yXpsdbmEbN6BKmk-N15aIMdkFN8yzfKEYxpiszw6hW-KvjWsQXSshnHcQmYunPXzTnombPfRFMlG4ep5onRl-1KoHHZ83sNGczRgFT7MlfeDhgNVH52D1r7alw__&Key-Pair-Id=APKAIE5G5CRDK6RD3PGA)
+
+The supplementary file accompanying Nachtigall et al. (2025) clarifies the genomic spans of C. adamanteus PLA2 and SVMP annotations:
+| Gene family | Chromosome | GTF annotations | Published venom genes | Haplotype 1 | Haplotype 2 |
+|---|---|---:|---:|---:|---:|
+| PLA2 | Cadam_mi-8 | 5 | 3 | 3 | 3 |
+| SVMP | Cadam_mi-1 | 23 | 23 | 17 | 23 |
+
+#### Reconcile the N. naja annotations
+Examining the published scaffold identifiers and the GenBank chromosome accessions in the official Nana_v5 assembly report resolves the scaffold naming discrepancy. We can now compare the published gene coordinates directly with the local GFF3 annotations. 
+| Family | Published scaffold | GenBank accession | Chromosome |
+|---|---|---|---|
+| Group II PLA2 | ScVE01q_221;HRSCAF=275 | CM019158.1 | MIC_11 |
+| SVMP | ScVE01q_1043;HRSCAF=1199 | CM019156.1 | MIC_1 |
