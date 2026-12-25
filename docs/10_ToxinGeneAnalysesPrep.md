@@ -1382,13 +1382,7 @@ from our current inventories.
 | C. gasperettii | 2 | 2 published | 13 | 13 |
 | N. naja | 1 provisional | Group II count unresolved | 6 | 6 complete + 2 incomplete |
 
-For G. ussuriensis, the previous PLA2 figure included the disrupted PLA2-4 gene model. The previous SVMP figure contained 19 annotations, whereas our curated core set contains 17 candidates following the exclusion of two unresolved overlapping predictions.
-
-For C. adamanteus, the previous and current assessments differ in their underlying annotation sources and classification criteria. Direct correspondence between the individual records remains unresolved.
-
-Throughout the subsequent analyses, we will distinguish original annotation records, nonredundant genomic loci, curated candidates, and phylogenetic tree tips. Missing or unresolved observations will be recorded explicitly.
-
-These preliminary counts should not be interpreted as directly comparable estimates of functional venom gene repertoires.
+For G. ussuriensis, the previous PLA2 figure included the disrupted PLA2-4 gene model. The previous SVMP figure contained 19 annotations, whereas our curated core set contains 17 candidates following the exclusion of two unresolved overlapping predictions. For C. adamanteus, the previous and current assessments differ in their underlying annotation sources and classification criteria. Direct correspondence between the individual records remains unresolved. Throughout the subsequent analyses, we will distinguish original annotation records, nonredundant genomic loci, and curated candidates. Missing or unresolved observations will be recorded explicitly. These preliminary counts should not be interpreted as directly comparable estimates of functional venom gene repertoires.
 
 #### Cross-species assessment of annotation evidence
 One important consideration in our comparative analyses is that the available genome assemblies differ in their annotation methods and the types of evidence supporting their toxin gene models.
