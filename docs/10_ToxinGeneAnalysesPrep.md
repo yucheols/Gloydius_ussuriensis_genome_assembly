@@ -1895,3 +1895,18 @@ print(out)
 
 PY
 ```
+
+The output should look like this:
+| Family | Published ID | NCBI gene ID | ORF status | Strand | Catalog overlap (%) | NCBI overlap (%) |
+|---|---|---|---|:---:|---:|---:|
+| PLA2 | Nana37624 | gene-E2320_006364 | Complete | − | 100 | 100 |
+| PLA2 | Nana37625 | gene-E2320_006365 | Complete | − | 100 | 100 |
+| PLA2 | Nana37627 | gene-E2320_006357 | Complete | + | 100 | 99.75 |
+| SVMP | Nana28324 | — | Complete | + | 0 | — |
+| SVMP | Nana28325 | gene-E2320_006949 | Complete | + | 100 | 100 |
+| SVMP | Nana28326 | gene-E2320_006954 | Complete | + | 100 | 100 |
+| SVMP | Nana28327 | gene-E2320_006952 | Complete | + | 100 | 100 |
+| SVMP | Nana28328 | gene-E2320_006953 | Complete | + | 100 | 100 |
+| SVMP | Nana28329 | gene-E2320_006956 | Incomplete | + | 100 | 100 |
+| SVMP | Nana28332 | gene-E2320_006957 | Complete | + | 100 | 100 |
+| SVMP | Nana28334 | gene-E2320_006955 | Incomplete | + | 100 | 100 |
