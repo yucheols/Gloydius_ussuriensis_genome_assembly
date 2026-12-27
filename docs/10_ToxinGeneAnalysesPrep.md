@@ -2034,3 +2034,364 @@ Unassigned: SVMP-16, SVMP-17, Gshe_Contig255_G00049, Nana28324
 | *G. shedaoensis* | Gshe_Contig255_G00049 | Potentially merged gene model |
 | *N. naja* | Nana28324 | Published annotation without an overlapping NCBI gene model |
 
+### Step 5: Comparative assessment of gene models and genomic context
+Now, our objective is to determine whether the PLA2 and SVMP regions occupy corresponding genomic intervals across the comparison species. There are nine regions we are going to examine.
+| Species | PLA2 | SVMP |
+|---|:---:|:---:|
+| *G. ussuriensis* | V | V |
+| *G. shedaoensis* | V | Excluded |
+| *C. adamanteus* | V | V |
+| *C. gasperettii* | V | V |
+| *N. naja* | V | V |
+
+The script below will:
+1. Read step4_inventory_reconciled.tsv.
+2. Determine provisional boundaries for each genomic region.
+3. Retrieve the five nearest annotated genes on either side.
+4. Identify gene names shared across species, allowing for reversed chromosome orientations.
+
+```sh
+# 0. activate conda env
+conda activate funannotate
+
+# 1. retrieve and compare flanking genes
+python - <<'PY'
+
+import csv
+import sys
+from collections import defaultdict
+from pathlib import Path
+from urllib.parse import unquote
+
+root = Path("/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/synteny/toxin_microsynteny_v2")
+
+src = root / "04_curation/step4_inventory_reconciled.tsv"
+out = root / "05_classification/step5_1_flanks.tsv"
+
+
+# 1. determine provisional genomic intervals
+regions = defaultdict(lambda: defaultdict(list))
+
+with src.open(newline="") as f:
+
+    for r in csv.DictReader(f, delimiter="\t"):
+
+        if r["map_status"] == "exclude":
+            continue
+
+        chrom = r["accession"] if r["accession"] not in ("", ".") else r["seqid"]
+
+        span = regions[r["species"]][r["family"], chrom]
+
+        span.extend([int(r["start"]), int(r["end"])])
+
+        if r["local_id"] not in ("", "."):
+
+            span.extend([int(r["local_start"]), int(r["local_end"])])
+
+
+# 2. retrieve general genome annotations
+flanks = {}
+seen = defaultdict(set)
+
+for sp, intervals in regions.items():
+
+    genes = {chrom: [] for fam, chrom in intervals}
+    products = {}
+
+    with (root / "00_reference" / sp / "general_annotation.gff3").open() as f:
+
+        for line in f:
+
+            if line.startswith("##FASTA"):
+                break
+
+            t = line.rstrip().split("\t")
+
+            if len(t) != 9 or t[0] not in genes or t[2] not in ("gene", "mRNA", "transcript"):
+                continue
+
+            a = dict(x.strip().split("=", 1) for x in t[8].split(";") if "=" in x)
+
+            if t[2] == "gene":
+
+                gid = unquote(a["ID"])
+
+                name = unquote(a.get("gene") or a.get("gene_name") or a.get("Name") or "")
+
+                if name in (gid, a.get("locus_tag")) or name.lower() in (".", "-", "unknown", "hypothetical protein", "uncharacterized protein"):
+                    name = ""
+
+                genes[t[0]].append((int(t[3]), int(t[4]), gid, name, t[6]))
+
+            if a.get("product"):
+
+                ids = a["ID"] if t[2] == "gene" else a.get("Parent", "")
+
+                for key in ids.split(","):
+
+                    products.setdefault(unquote(key), unquote(a["product"]))
+
+
+    # 3. retrieve five neighboring genes on each side
+    for (fam, chrom), span in intervals.items():
+
+        lo, hi = min(span), max(span)
+
+        if not genes[chrom]:
+            raise ValueError(f"No gene features for {sp} on {chrom}")
+
+        left = sorted((lo - g[1] - 1, g) for g in genes[chrom] if g[1] < lo)
+
+        right = sorted((g[0] - hi - 1, g) for g in genes[chrom] if g[0] > hi)
+
+        for side, hits in (("left", left), ("right", right)):
+
+            group = flanks[sp, fam, chrom, lo, hi, side] = []
+
+            for gap, (start, end, gid, name, strand) in hits[:5]:
+
+                group.append((gap, gid, name, products.get(gid, ""), start, end, strand))
+
+                if name:
+
+                    seen[fam, name.casefold()].add(sp)
+
+
+# 4. compare neighboring gene names across species
+out.parent.mkdir(parents=True, exist_ok=True)
+
+print("Species\tFamily\tChromosome\tSide\tCandidates (nearest first)")
+
+with out.open("w", newline="") as f:
+
+    w = csv.writer(f, delimiter="\t", lineterminator="\n")
+
+    w.writerow("species family seqid region_start region_end side rank gap_bp gene_id name product start end strand shared_with".split())
+
+    for key, group in flanks.items():
+
+        sp, fam, chrom, lo, hi, side = key
+
+        labels = []
+
+        for rank, (gap, gid, name, product, start, end, strand) in enumerate(group, 1):
+
+            others = sorted(seen[fam, name.casefold()] - {sp}) if name else []
+
+            labels.append((name or product or gid) + ("*" if others else ""))
+
+            w.writerow([*key, rank, gap, gid, name or ".", product or ".", start, end, strand, "|".join(others) or "."])
+
+        print(sp, fam, chrom, side, " | ".join(labels) or "none", sep="\t")
+
+print(out)
+
+PY
+```
+The output can be summarized like so:
+| Species | Family | Chromosome | Left flanking genes (nearest first) | Right flanking genes (nearest first) |
+|---|---|---|---|---|
+| *G. ussuriensis* | PLA2 | G_ussuri_chr16 | **PLA2G2F, MUL1**, CAMK2N2_2, VWA5B1_3, VWA5B1_2 | PLA2G2E_6, **OTUD3, YBX1**, HP, CCDC30 |
+| *G. shedaoensis* | PLA2 | GWHBWDU00000018 | G00045, G00044, G00043, G00042, G00041 | G00050, G00051, G00052, G00053, G00054 |
+| *C. adamanteus* | PLA2 | Cadam_mi-8 | **OTUD3**, HP, **YBX1**, HP, CCDC30_2 | **PLA2G2F, MUL1**, DDX19B, HP × 2 |
+| *C. gasperettii* | PLA2 | CM101942.1 | **OTUD3**, Nuclease-sensitive element-binding protein 1, HP, PPIH, HP | **MUL1**, VWFA5B1, RNA helicase, UBXN10, FAM43B |
+| *N. naja* | PLA2 | CM019158.1 | Putative peptidyl-prolyl cis-trans isomerase, HP, putative phosphopantothenate cysteine ligase, HP, putative solute carrier family 2 | Putative ubiquitin ligase activator of NFKB 1-like protein, HP, putative DDX19B, putative UBX domain-containing protein, HP |
+| *G. ussuriensis* | SVMP | G_ussuri_chr9 | **STC1, NKX3-1**, HP, FUN_014510, ENTPD4 | HP × 2, **DOCK5**, HP, **GNRH1** |
+| *C. adamanteus* | SVMP | Cadam_mi-1 | HP × 3, **DOCK5**, HP | ADAM28_27, **STC1, NKX3-1**, HP × 2 |
+| *C. gasperettii* | SVMP | CM101933.1 | IF rod domain-containing protein, Neurofilament light, **DOCK5, GNRH1**, KCTD9 | Uncharacterized protein, **STC1, NKX3-1**, HP, SLC25A37 |
+| *N. naja* | SVMP | CM019156.1 | HP, putative metalloprotein, HP × 3 | HP × 5 |
+
+Both gene families exhibit reversed anchor order in G. ussuriensis relative to C. adamanteus and C. gasperettii. The result also suggests that PLA2 anchor for G. shedaoensis and SVMP anchor for N. naja remain unresolved, with Naja PLA2 anchor only partially resolved.
+
+#### Identify and assess conserved flanking genes
+For G. shedaoensis and Naja, the script below will identify candidate conserved flanking genes using the orthogroups already generated during our `GENESPACE` chromosomal macrosynteny analysis. Note that G. ussuriensis is used as a reference species. This allows us to identify genes even when their functional annotations are missing or uninformative. The script reads `step5_1_flanks.tsv` (which was generated by running the script above) and retrieves the gene identifiers corresponding to our selected markers in G. ussuriensis. 
+
+These selected markers are:
+| Family | Primary markers | Supporting markers |
+|---|---|---|
+| PLA2 | MUL1, OTUD3 | YBX1 |
+| SVMP | STC1, DOCK5 | NKX3-1, GNRH1 |
+
+```sh
+# 0. activate conda env
+conda activate funannotate
+
+# 1. identify conserved flanking genes using globOG
+python - <<'PY'
+
+import csv
+from collections import defaultdict
+from pathlib import Path
+
+syn = Path("/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/synteny")
+
+gs = syn / "GENESPACE"
+d = syn / "toxin_microsynteny_v2/05_classification"
+
+out = d / "step5_1_anchor_globOG.tsv"
+
+
+# 1. define reference and comparison species
+ref = "Gloydius_ussuriensis"
+
+targets = {
+    "G_shedaoensis": "Gloydius_shedaoensis",
+    "N_naja": "Naja_naja"
+}
+
+markers = {
+    "PLA2": ["MUL1", "OTUD3", "YBX1"],
+    "SVMP": ["STC1", "DOCK5", "NKX3-1", "GNRH1"]
+}
+
+
+def read(path):
+
+    with path.open(newline="") as f:
+
+        yield from csv.DictReader(f, delimiter="\t")
+
+
+# 2. retrieve reference IDs and genomic intervals
+ids, regions, ranks = {}, {}, {}
+
+for r in read(d / "step5_1_flanks.tsv"):
+
+    sp, fam = r["species"], r["family"]
+
+    if sp == "G_ussuriensis":
+
+        name = r["name"] if r["name"] != "." else r["product"]
+
+        if name in markers[fam]:
+
+            ids[fam, name] = r["gene_id"]
+
+    elif sp in targets:
+
+        regions[sp, fam] = r["seqid"], int(r["region_start"]), int(r["region_end"])
+
+        ranks[sp, fam, r["gene_id"]] = r["rank"]
+
+
+# 3. retrieve standard orthogroup assignments
+groups = {}
+has_groups = set()
+
+members = defaultdict(set)
+
+genomes = {ref, *targets.values()}
+
+for r in read(gs / "results/combBed.txt"):
+
+    genome, gid, og = r["genome"], r["id"], r["globOG"]
+
+    if genome in genomes and og.startswith("OG"):
+
+        has_groups.add(genome)
+
+        members[genome, og].add(gid)
+
+        if genome == ref:
+
+            groups[gid] = og
+
+
+# 4. determine positions of corresponding orthogroup members
+with out.open("w", newline="") as f:
+
+    w = csv.writer(f, delimiter="\t", lineterminator="\n")
+
+    header = "species family marker globOG ref_n target_n candidate_id seqid position gap_bp rank".split()
+
+    w.writerow(header)
+
+    print(*header, sep="\t")
+
+    for sp, genome in targets.items():
+
+        if genome not in has_groups:
+
+            print(genome, "has no usable globOG rows. Skipping.")
+
+            continue
+
+        loci = {r["locus_id"]: r for r in read(gs / "mapping" / (genome + ".longest_isoform.tsv"))}
+
+        for fam, names in markers.items():
+
+            if (sp, fam) not in regions:
+                continue
+
+            chrom, lo, hi = regions[sp, fam]
+
+            for name in names:
+
+                og = groups[ids[fam, name]]
+
+                hits = sorted(members[genome, og])
+
+                for gid in hits or ["."]:
+
+                    seq = gap = "."
+
+                    pos = "no_member" if not hits else "no_coordinates"
+
+                    if hits and gid in loci:
+
+                        m = loci[gid]
+
+                        seq = m["source_chromosome"]
+
+                        a, b = int(m["start"]), int(m["end"])
+
+                        if seq != chrom:
+
+                            pos = "other_chromosome"
+
+                        elif b < lo:
+
+                            pos, gap = "left", lo - b - 1
+
+                        elif a > hi:
+
+                            pos, gap = "right", a - hi - 1
+
+                        else:
+
+                            pos, gap = "overlap", 0
+
+                    row = [sp, fam, name, og, len(members[ref, og]), len(hits), gid, seq, pos, gap, ranks.get((sp, fam, gid), ".")]
+
+                    w.writerow(row)
+
+                    print(*row, sep="\t")
+
+print(out)
+
+PY
+```
+The output will look like this:
+| Species | Family | Marker | Orthogroup | Ref. copies | Target copies | Candidate gene ID | Chromosome | Position | Distance (bp) | Rank |
+|---|---|---|---|---:|---:|---|---|---|---:|---:|
+| *G. shedaoensis* | PLA2 | MUL1 | OG0015286 | 1 | 1 | Gshe_Contig255_G00049 | GWHBWDU00000018 | Overlap | 0 | — |
+| *G. shedaoensis* | PLA2 | OTUD3 | OG0011234 | 1 | 1 | Gshe_Contig255_G00045 | GWHBWDU00000018 | Left | 959 | 1 |
+| *G. shedaoensis* | PLA2 | YBX1 | OG0011722 | 1 | 1 | Gshe_Contig255_G00044 | GWHBWDU00000018 | Left | 10,012 | 2 |
+| *N. naja* | PLA2 | MUL1 | OG0015286 | 1 | 1 | gene-E2320_006356 | CM019158.1 | Right | 847 | 1 |
+| *N. naja* | PLA2 | OTUD3 | OG0011234 | 1 | 1 | gene-E2320_006360 | CM019158.1 | Overlap | 0 | — |
+| *N. naja* | PLA2 | YBX1 | OG0011722 | 1 | 0 | — | — | No member | — | — |
+| *N. naja* | SVMP | STC1 | OG0010140 | 1 | 1 | gene-E2320_006948 | CM019156.1 | Left | 234,455 | 3 |
+| *N. naja* | SVMP | DOCK5 | OG0010142 | 1 | 1 | gene-E2320_006961 | CM019156.1 | Right | 267,954 | 3 |
+| *N. naja* | SVMP | NKX3-1 | OG0013375 | 1 | 1 | gene-E2320_006947 | CM019156.1 | Left | 321,050 | 4 |
+| *N. naja* | SVMP | GNRH1 | OG0015722 | 1 | 0 | — | — | No member | — | — |
+
+Therefore, for G. shedaoensis PLA2, all three markers have single-copy orthogroup membership in both species. OTUD3 and YBX1 occur consecutively on the left side of the PLA2 region, providing strong support for conserved genomic organization. The most important finding is the assignment of Gshe_Contig255_G00049 to the MUL1 orthogroup. 
+
+For N. naja PLA2, both primary anchors were recovered. MUL1 occurs immediately to the right of the provisional interval, OTUD3 overlaps the provisional interval, and YBX1 has no corresponding orthogroup member. For SVMP, both primary anchors occur on opposite sides of the provisional SVMP interval. STC1 occurs approximately 234 kb to the left, DOCK5 occurs approximately 268 kb to the right, and NKX3-1 provides additional support on the left.
+
+#### Assess gene model completeness and annotation consistency across species
+
+#### Evaluate homology evidence and resolve remaining classification uncertainties
+
+#### Determine eligibility for microsynteny and phylogeny separately
