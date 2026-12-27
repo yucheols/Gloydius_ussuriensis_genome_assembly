@@ -1910,3 +1910,5 @@ The output should look like this:
 | SVMP | Nana28329 | gene-E2320_006956 | Incomplete | + | 100 | 100 |
 | SVMP | Nana28332 | gene-E2320_006957 | Complete | + | 100 | 100 |
 | SVMP | Nana28334 | gene-E2320_006955 | Incomplete | + | 100 | 100 |
+
+Nana28324 appears to be an annotation discrepancy between the published toxin catalog and the NCBI general genome annotation. This could be due to omission from the general genome annotation, or differences between manually curated and deposited annotations. We will retain Nana28324 in the inventory.
