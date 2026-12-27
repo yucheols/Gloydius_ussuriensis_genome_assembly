@@ -1912,3 +1912,125 @@ The output should look like this:
 | SVMP | Nana28334 | gene-E2320_006955 | Incomplete | + | 100 | 100 |
 
 Nana28324 appears to be an annotation discrepancy between the published toxin catalog and the NCBI general genome annotation. This could be due to omission from the general genome annotation, or differences between manually curated and deposited annotations. We will retain Nana28324 in the inventory.
+
+#### Update the `step4_inventory.tsv` file
+We have resolved the annotation discrepancies for C. adamanteus and N. naja, but these decisions have yet to be incorporated into `step4_inventory.tsv`.
+
+The script below incorporates our reconciliation decisions into the shared annotation inventory. It takes `step4_inventory.tsv` and `step4_naja_overlap.tsv` as inputs:
+```sh
+# 0. activate conda env
+conda activate funannotate
+
+# 1. update shared annotation inventory
+python - <<'PY'
+
+import csv
+from collections import defaultdict
+from pathlib import Path
+
+d = Path("/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/synteny/toxin_microsynteny_v2/04_curation")
+
+out = d / "step4_inventory_reconciled.tsv"
+
+
+# 1. read existing tables
+def read_tsv(name):
+
+    with (d / name).open(newline="") as f:
+        return list(csv.DictReader(f, delimiter="\t"))
+
+
+rows = read_tsv("step4_inventory.tsv")
+
+hits = defaultdict(list)
+
+for h in read_tsv("step4_naja_overlap.tsv"):
+
+    if h["local_id"] == "." or h["strand"] == h["local_strand"]:
+
+        hits[h["catalog_id"]].append(h)
+
+
+# 2. reconcile annotation records
+extra = "accession local_id local_start local_end local_strand catalog_pct local_pct".split()
+
+for r in rows:
+
+    gene = r["source_id"]
+
+    r.update(dict.fromkeys(extra, "."))
+
+
+    # C. adamanteus
+    if r["species"] == "C_adamanteus":
+
+        if gene in ("PLA2-D", "PLA2-E"):
+
+            r.update(role="additional_homolog",
+                     functional_evidence="unresolved")
+
+        elif gene in ("PLA2-A", "PLA2-B", "PLA2-C") or r["family"] == "SVMP":
+
+            r.update(role="published",
+                     functional_evidence="published_class")
+
+
+    # N. naja
+    elif r["species"] == "N_naja":
+
+        if len(hits[gene]) != 1:
+            raise ValueError(f"{gene}: expected one reviewed overlap row")
+
+        h = hits[gene][0]
+
+        r.update({key: h[key] for key in extra})
+
+        if h["local_id"] == ".":
+
+            r.update(map_status="context",
+                     tree_status="pending")
+
+            continue
+
+        r.update(locus_id="N_naja__" + h["local_id"],
+                 genomic_context="matched_span",
+                 map_status="planned")
+
+        if r["family"] == "SVMP":
+
+            r["tree_status"] = {
+                "complete": "planned",
+                "incomplete": "exclude"
+            }[r["model_status"]]
+
+
+# 3. export updated inventory
+with out.open("w", newline="") as f:
+
+    writer = csv.DictWriter(f, fieldnames=list(rows[0]),
+                            delimiter="\t", lineterminator="\n")
+
+    writer.writeheader()
+    writer.writerows(rows)
+
+
+# 4. summarize
+print("Inventory rows:", len(rows))
+print("Assigned locus IDs:", sum(r["locus_id"] != "." for r in rows))
+print("Unassigned:", ", ".join(r["source_id"] for r in rows if r["locus_id"] == "."))
+print(out)
+
+PY
+```
+
+The output will print this out: 
+```sh
+Unassigned: SVMP-16, SVMP-17, Gshe_Contig255_G00049, Nana28324
+```
+...which can be broken down further like so:
+| Species | Record | Reason |
+|---|---|---|
+| *G. ussuriensis* | SVMP-16, SVMP-17 | Overlapping gene models |
+| *G. shedaoensis* | Gshe_Contig255_G00049 | Potentially merged gene model |
+| *N. naja* | Nana28324 | Published annotation without an overlapping NCBI gene model |
+
