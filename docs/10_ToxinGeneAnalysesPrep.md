@@ -2391,6 +2391,350 @@ Therefore, for G. shedaoensis PLA2, all three markers have single-copy orthogrou
 For N. naja PLA2, both primary anchors were recovered. MUL1 occurs immediately to the right of the provisional interval, OTUD3 overlaps the provisional interval, and YBX1 has no corresponding orthogroup member. For SVMP, both primary anchors occur on opposite sides of the provisional SVMP interval. STC1 occurs approximately 234 kb to the left, DOCK5 occurs approximately 268 kb to the right, and NKX3-1 provides additional support on the left.
 
 #### Assess gene model completeness and annotation consistency across species
+The script below will assess gene model completeness and structural consistency across the five species using existing annotation records and previous assessment results. It takes `step4_inventory_reconciled.tsv` as its starting point and evaluates all 89 inventory records. 
+
+The script uses different sources of evidence depending on the species.
+| Species | Input | Assessment |
+|---|---|---|
+| *G. ussuriensis* | `final_gene_integrity_check.tsv` | Reuses Document 9 curation and integrity checks |
+| *G. shedaoensis* | Step 4 inventory | Retains Step 1 assessment results |
+| *C. adamanteus* | `toxin_annotation.gtf` | Performs new structural consistency checks |
+| *C. gasperettii* | `general_annotation.gff3` | Performs new structural consistency checks |
+| *N. naja* | Step 4 inventory | Retains published ORF completeness classifications |
+
+For C. adamanteus and C. gasperettii, the script examines the following characteristics.
+| Check | Purpose |
+|---|---|
+| Transcript count | Identify genes with multiple annotated coding transcripts |
+| CDS segment count | Determine the number of coding segments |
+| CDS length | Calculate the combined length of coding segments |
+| Chromosome consistency | Verify agreement with the shared inventory |
+| Strand consistency | Verify consistent transcriptional orientation |
+| Coordinate consistency | Verify agreement between CDS boundaries and inventory coordinates |
+| CDS overlap | Identify unexpected overlaps between coding segments |
+| CDS phase consistency | Assess reading-frame continuity across segments where phase information is available |
+| Partial annotation flags | Identify explicitly incomplete annotations |
+| Start and stop codon features | Determine whether coding boundaries are explicitly annotated |
+
+Based on these results, the script assigns an assessment status to each record. For example:
+| Classification | Interpretation |
+|---|---|
+| `curated_consistent` | Consistent with previous curation and integrity checks |
+| `intact` | Previously assessed as intact |
+| `ends_unverified` | Coding boundaries could not be confirmed from annotation features |
+| `disrupted` | Previously identified disrupted model |
+| `partial` | Previously identified incomplete model |
+| `unresolved` | Existing annotation uncertainty |
+| `review` | Requires individual assessment |
+
+This script primarily evaluates annotation-level structural consistency. It does not extract genomic sequences, independently translate coding sequences, or experimentally validate gene function.
+
+```sh
+# 0. activate conda env
+conda activate funannotate
+
+# 1. assess existing gene models
+python - <<'PY'
+
+import csv, re, sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+project = Path("/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo")
+
+root = project / "synteny/toxin_microsynteny_v2"
+
+audit = project / "annotation/toxin_gene_annotation_RNAdata_added/SRR35908235_ToxCodAn-Genome/all120_QC/curation/exports/final_gene_integrity_check.tsv"
+
+out = root / "05_classification/step5_2_model_assessment.tsv"
+
+
+# 1. read existing inventory and curation results
+def read(path):
+
+    with path.open(newline="") as f:
+        return list(csv.DictReader(f, delimiter="\t"))
+
+
+rows = read(root / "04_curation/step4_inventory_reconciled.tsv")
+
+qc = {q["Original_ID"]: q for q in read(audit)}
+
+files = {
+    "C_adamanteus": "toxin_annotation.gtf",
+    "C_gasperettii": "general_annotation.gff3"
+}
+
+
+# 2. retrieve annotation features
+models = defaultdict(lambda: defaultdict(set))
+ends = defaultdict(set)
+flags = defaultdict(set)
+
+for sp, filename in files.items():
+
+    aliases = {}
+
+    for r in rows:
+
+        if r["species"] == sp:
+
+            keys = [r["source_id"]]
+
+            if filename.endswith(".gff3"):
+                keys.extend(r["other_ids"].split("|"))
+
+            for key in keys:
+
+                if key not in ("", ".") and aliases.setdefault(key, r["source_id"]) != r["source_id"]:
+                    raise ValueError(f"Ambiguous ID: {sp} {key}")
+
+    with (root / "00_reference" / sp / filename).open() as f:
+
+        for line in f:
+
+            if line.startswith("##FASTA"):
+                break
+
+            t = line.rstrip().split("\t")
+
+            if len(t) != 9 or t[2] not in ("gene", "mRNA", "transcript", "CDS", "start_codon", "stop_codon"):
+                continue
+
+            kind, attrs = t[2], t[8]
+
+            if filename.endswith(".gtf"):
+
+                a = dict(re.findall(r'(\w+)\s+"([^"]*)"', attrs))
+
+                g = a.get("gene_id", "")
+
+                pairs = [(g, a.get("transcript_id") or g)]
+
+            else:
+
+                a = dict(x.strip().split("=", 1) for x in attrs.split(";") if "=" in x)
+
+                ids = a.get("ID", "") if kind in ("gene", "mRNA", "transcript") else a.get("Parent", "")
+
+                pairs = [(tx, tx) for tx in ids.split(",")]
+
+            for key, tx in pairs:
+
+                if key not in aliases:
+                    continue
+
+                k = (sp, aliases[key])
+
+                if re.search(r'\bpartial(?:=|\s+)"?(true|1)\b|\b(start_range|end_range)=', attrs, re.I):
+                    flags[k].add("partial_feature")
+
+                if re.search(r'\bcds_(start|end)_NF\b', attrs, re.I):
+                    flags[k].add("end_unconfirmed")
+
+                if kind == "CDS":
+
+                    models[k][tx].add((t[0], int(t[3]), int(t[4]), t[6], t[7]))
+
+                elif kind in ("start_codon", "stop_codon"):
+
+                    ends[k, tx].add(kind)
+
+
+# 3. assess individual inventory records
+for r in rows:
+
+    sp, gid, status = r["species"], r["source_id"], r["model_status"]
+
+    k = (sp, gid)
+
+    issues = flags[k]
+
+    r.update(assessment_source=".", assessment=".", transcript_count=".", cds_segments=".", cds_bp=".", end_features=".", notes=".")
+
+
+    # G. ussuriensis
+    if sp == "G_ussuriensis":
+
+        q = qc[gid]
+
+        r.update(assessment_source="Document9", cds_bp=q["CDS_length_bp"], notes=q["Status"])
+
+        if r["role"] == "core":
+
+            bad = [c for c in ("In_core", "CDS_in_frame", "CDS_protein_match") if q[c].lower() != "true"]
+
+            bad += [c for c in ("Protein_internal_stops", "Translated_internal_stops") if int(q[c]) != 0]
+
+            r["assessment"] = "review" if bad else "curated_consistent"
+
+            if bad:
+                r["notes"] += "," + ",".join(bad)
+
+        else:
+
+            r["assessment"] = status
+
+
+    # G. shedaoensis
+    elif sp == "G_shedaoensis":
+
+        r.update(assessment_source="Step1", assessment=status, notes=r["role"])
+
+
+    # N. naja
+    elif sp == "N_naja":
+
+        label = "catalog_only" if r["local_id"] == "." else "catalog_" + status
+
+        r.update(assessment_source="Suryamohan_2020_S6b", assessment=label, notes=r["genomic_context"])
+
+
+    # C. adamanteus and C. gasperettii
+    elif sp in files:
+
+        txs = models[k]
+
+        r.update(assessment_source=files[sp], transcript_count=len(txs))
+
+        if len(txs) != 1:
+
+            issues.add("multiple_transcripts" if txs else "no_CDS_match")
+
+            r["assessment"] = "review"
+
+        else:
+
+            tx, parts = next(iter(txs.items()))
+
+            seg = sorted(parts, key=lambda x: x[1])
+
+            size = sum(b - a + 1 for _, a, b, _, _ in seg)
+
+            r.update(cds_segments=len(seg), cds_bp=size, end_features=",".join(sorted(ends[k, tx])) or "none")
+
+
+            # chromosome and strand consistency
+            if any(x[0] != r["seqid"] or x[3] != r["strand"] for x in seg):
+
+                issues.add("seqid_or_strand")
+
+
+            # coordinate consistency
+            if (seg[0][1], max(x[2] for x in seg)) != (int(r["start"]), int(r["end"])):
+
+                issues.add("span_mismatch")
+
+
+            # overlapping CDS segments
+            if any(x[2] >= y[1] for x, y in zip(seg, seg[1:])):
+
+                issues.add("overlapping_CDS")
+
+
+            # CDS phase consistency
+            if r["strand"] == "-":
+
+                seg.reverse()
+
+            phases = {"0", "1", "2"}
+
+            if any(x[4] not in phases | {"."} for x in seg):
+
+                issues.add("invalid_phase")
+
+            for x, y in zip(seg, seg[1:]):
+
+                if x[4] in phases and y[4] in phases and (int(x[4]) - (x[2]-x[1]+1)) % 3 != int(y[4]):
+
+                    issues.add("phase_conflict")
+
+            if "partial_feature" not in issues and (size % 3 or seg[0][4] in ("1", "2")):
+
+                issues.add("frame_or_boundary")
+
+
+            # assign assessment status
+            if issues - {"partial_feature", "end_unconfirmed"}:
+
+                r["assessment"] = "review"
+
+            elif "partial_feature" in issues:
+
+                r["assessment"] = "partial_annotation"
+
+            elif "end_unconfirmed" in issues:
+
+                r["assessment"] = "ends_unverified"
+
+            else:
+
+                r["assessment"] = "both_ends_annotated" if len(ends[k, tx]) == 2 else "ends_unverified"
+
+        r["notes"] = ",".join(sorted(issues)) or "."
+
+    else:
+
+        raise ValueError(f"Unexpected species: {sp}")
+
+
+# 4. export updated assessment
+out.parent.mkdir(parents=True, exist_ok=True)
+
+with out.open("w", newline="") as f:
+
+    w = csv.DictWriter(f, fieldnames=list(rows[0]), delimiter="\t", lineterminator="\n")
+
+    w.writeheader()
+
+    w.writerows(rows)
+
+
+# 5. summarize results
+print("Species\tFamily\tRecords\tAssessment")
+
+for sp, fam in dict.fromkeys((r["species"], r["family"]) for r in rows):
+
+    group = [r for r in rows if (r["species"], r["family"]) == (sp, fam)]
+
+    counts = Counter(r["assessment"] for r in group)
+
+    print(sp, fam, len(group), ", ".join(f"{k}={n}" for k, n in counts.items()), sep="\t")
+
+
+# 6. report records requiring review
+for r in rows:
+
+    if r["assessment"] == "review":
+
+        print("REVIEW", r["species"], r["source_id"], r["notes"], sep="\t")
+
+print("Records:", len(rows))
+print(out)
+
+PY
+```
+
+The output will look like this:
+| Species | Family | Records | Assessment |
+|---|---|---:|---|
+| *G. ussuriensis* | PLA2 | 6 | 5 curated consistent, 1 disrupted |
+| *G. ussuriensis* | SVMP | 19 | 17 curated consistent, 2 unresolved |
+| *G. shedaoensis* | PLA2 | 5 | 4 intact, 1 unresolved |
+| *G. shedaoensis* | SVMP | 2 | 1 intact, 1 partial |
+| *C. adamanteus* | PLA2 | 5 | 5 ends unverified |
+| *C. adamanteus* | SVMP | 23 | 23 ends unverified |
+| *C. gasperettii* | PLA2 | 4 | 3 ends unverified, 1 requiring review |
+| *C. gasperettii* | SVMP | 14 | 14 ends unverified |
+| *N. naja* | PLA2 | 3 | 3 catalog complete |
+| *N. naja* | SVMP | 8 | 5 catalog complete, 2 catalog incomplete, 1 catalog only |
+| **Total** | | **89** | **23 PLA2 and 66 SVMP records** |
+
+In summary:
+- All 22 core G. ussuriensis candidates were consistent with previous curation results.
+- Existing G. shedaoensis and N. naja classifications were retained.
+- 45 records from C. adamanteus and C. gasperettii showed no detected structural inconsistencies, although their coding boundaries remain unverified.
+- Only one additional record, gene-23184 in C. gasperettii, was flagged for review due to multiple annotated transcripts. This gene was previously classified as a putative PLA2G2E homolog.
 
 #### Evaluate homology evidence and resolve remaining classification uncertainties
 
