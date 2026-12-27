@@ -1736,7 +1736,7 @@ PY
 The output will show that all ten species–family combinations match our expectations, totaling 89 inventory entries.
 
 #### Reconcile C. adamanteus annotations
-For this species, discrepancies primarily arise from differences in venom gene classification criteria and haplotype-specific structural variation.
+For this species, the discrepancies primarily arise from differences in venom gene classification criteria and haplotype-specific structural variation.
 | Gene family | GTF annotations | Published venom genes | Source of discrepancy |
 |---|---:|---:|---|
 | PLA2 | 5 | 3 | Functional classification criteria |
@@ -1753,8 +1753,145 @@ The supplementary file accompanying Nachtigall et al. (2025) clarifies the genom
 | SVMP | Cadam_mi-1 | 23 | 23 | 17 | 23 |
 
 #### Reconcile the N. naja annotations
+For this species, the discrepancies primarily arise from differences in gene family classification, annotation completeness, and genomic sequence identifiers.
+| Gene family | Published inventory | Local inventory | Source of discrepancy |
+|---|---|---|---|
+| PLA2 | 2 group I venom genes; 3 group II-labeled homologs | 1 provisional group II homolog | Different PLA2 groups and unresolved annotation correspondence |
+| SVMP | 8 gene models | 6 provisional homologs | Two published models have incomplete ORFs |
+
+- __PLA2:__ Suryamohan et al. (2020) reported two group I venom PLA2 genes. Our comparative analysis focuses on group II PLA2 homologs, which occupy a separate genomic region. Three group II-labeled records occur in their supplementary catalog.
+- __SVMP:__ Six of the eight published models have complete ORFs, potentially explaining the recovery of six local homologs. Individual correspondence remains unconfirmed.
+- __Sequence identifiers:__ The published catalog uses original scaffold identifiers, whereas our local annotation uses GenBank accessions. We have resolved the chromosome naming correspondence through the assembly report.
+
 Examining the published scaffold identifiers and the GenBank chromosome accessions in the official Nana_v5 assembly report resolves the scaffold naming discrepancy. We can now compare the published gene coordinates directly with the local GFF3 annotations. 
 | Family | Published scaffold | GenBank accession | Chromosome |
 |---|---|---|---|
 | Group II PLA2 | ScVE01q_221;HRSCAF=275 | CM019158.1 | MIC_11 |
 | SVMP | ScVE01q_1043;HRSCAF=1199 | CM019156.1 | MIC_1 |
+
+The following script calculates reciprocal coordinate overlap between the 11 published N. naja records and locally annotated gene models. It preserves the existing inventory.
+```sh
+# 0. activate conda env
+conda activate funannotate
+
+# 1. reconcile published and local annotations
+python - <<'PY'
+
+import csv
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+# 1. directories
+root = Path("/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/synteny/toxin_microsynteny_v2")
+
+work = root / "04_curation"
+gff = root / "00_reference/N_naja/general_annotation.gff3"
+out = work / "step4_naja_overlap.tsv"
+
+
+# 2. chromosome correspondence from Nana_v5 assembly report
+aliases = {
+    "ScVE01q_221;HRSCAF=275": "CM019158.1",
+    "ScVE01q_1043;HRSCAF=1199": "CM019156.1"
+}
+
+
+# 3. read published annotation inventory
+with (work / "step4_inventory.tsv").open() as fh:
+
+    records = [
+        r for r in csv.DictReader(fh, delimiter="\t")
+        if r["species"] == "N_naja"
+    ]
+
+if not records:
+    sys.exit("No N_naja records found in step4_inventory.tsv")
+
+
+# 4. read locally annotated gene models
+genes = defaultdict(list)
+
+with gff.open() as fh:
+
+    for line in fh:
+
+        if line.startswith("##FASTA"):
+            break
+
+        f = line.rstrip().split("\t")
+
+        if len(f) != 9 or f[0] not in aliases.values() or f[2] not in ("gene", "pseudogene"):
+            continue
+
+        attrs = dict(x.strip().split("=", 1) for x in f[8].split(";") if "=" in x)
+
+        genes[f[0]].append((attrs["ID"], f[2], int(f[3]), int(f[4]), f[6]))
+
+
+# 5. calculate coordinate overlaps
+pairs = []
+uses = Counter()
+
+for r in records:
+
+    chrom = aliases[r["seqid"]]
+
+    if not genes[chrom]:
+        sys.exit(f"No gene features on {chrom}. Check the GFF3 sequence IDs.")
+
+    a, b = int(r["start"]), int(r["end"])
+
+    hits = []
+
+    for gid, kind, x, y, strand in genes[chrom]:
+
+        bp = min(b, y) - max(a, x) + 1
+
+        if bp > 0:
+
+            hits.append((gid, kind, x, y, strand, bp))
+
+            uses[chrom, gid] += 1
+
+    pairs.append((r, chrom, a, b, hits))
+
+
+# 6. export and summarize results
+header = "family catalog_id catalog_status catalog_seqid accession start end strand local_id type local_start local_end local_strand overlap_bp catalog_pct local_pct local_hits catalog_hits"
+
+print("Family\tCatalog\tLocal\tStrands\tCat%\tLocal%\tLocal_hits\tCatalog_hits")
+
+with out.open("w", newline="") as fh:
+
+    w = csv.writer(fh, delimiter="\t", lineterminator="\n")
+
+    w.writerow(header.split())
+
+    for r, chrom, a, b, hits in pairs:
+
+        base = [
+            r["family"], r["source_id"], r["model_status"],
+            r["seqid"], chrom, a, b, r["strand"]
+        ]
+
+        for gid, kind, x, y, strand, bp in hits or [(".", ".", ".", ".", ".", 0)]:
+
+            pc = round(100 * bp / (b - a + 1), 2)
+
+            pg = round(100 * bp / (y - x + 1), 2) if bp else "."
+
+            n = uses[chrom, gid] if bp else 0
+
+            w.writerow(base + [gid, kind, x, y, strand, bp, pc, pg, len(hits), n])
+
+            print(
+                r["family"], r["source_id"], gid,
+                r["strand"] + "/" + strand,
+                pc, pg, len(hits), n, sep="\t"
+            )
+
+print(out)
+
+PY
+```
