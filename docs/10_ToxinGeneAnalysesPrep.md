@@ -2738,4 +2738,398 @@ In summary:
 
 #### Evaluate homology evidence and resolve remaining classification uncertainties
 
+#### PLA2
+The following script combines existing classification labels, gene model assessments and conserved marker assignments. It preserves all original records and existing inclusion decisions. 
+
+The expected output is:
+- 23 PLA2 records
+- 22 assigned locus IDs
+- One unresolved locus assignment in G. shedaoensis
+```sh
+# 0. activate conda env
+conda activate funannotate
+
+# 1. consolidate existing PLA2 classification evidence
+python - <<'PY'
+import csv
+from collections import defaultdict
+from pathlib import Path
+
+root = Path("/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/synteny/toxin_microsynteny_v2")
+work = root / "05_classification"
+out = work / "step5_3_1_PLA2_evidence.tsv"
+
+def pla2(path):
+    with path.open(newline="") as f:
+        return [r for r in csv.DictReader(f, delimiter="\t") if r["family"] == "PLA2"]
+
+rows = pla2(work / "step5_2_model_assessment.tsv")
+
+# Index existing marker assignments by species and exact gene ID.
+markers = defaultdict(list)
+for a in pla2(work / "step5_1_anchor_globOG.tsv"):
+    if a["candidate_id"] not in ("", "."):
+        markers[a["species"], a["candidate_id"]].append(a)
+
+hits = defaultdict(list)
+for h in pla2(root / "04_curation/step4_naja_overlap.tsv"):
+    if h["local_id"] not in ("", "."):
+        hits[h["catalog_id"]].append(h)
+
+# Carry forward the more specific labels recorded in Steps 2 and 4.
+def prior_label(r, ids):
+    if r["species"] == "C_adamanteus":
+        return r["source_id"]
+    if r["species"] == "N_naja" and r["role"] == "group_II_label":
+        return "group_II"
+    if r["species"] == "C_gasperettii":
+        labels = {"23184": "putative_PLA2G2E", "pla2g2f": "PLA2G2F",
+                  "cg-pla2-gd": "CG-PLA2-gD", "cg-pla2-gc": "CG-PLA2-gC"}
+        for ident in sorted(ids):
+            key = ident.lower()
+            if key.startswith(("gene-", "rna-")):
+                key = key.split("-", 1)[1]
+            if key in labels:
+                return labels[key]
+    return "."
+
+print("Species\tSource_ID\tPrior_label\tRole\tAssessment\tLocal_ID\tSame_ID_marker\tOther_overlap")
+for r in rows:
+    sp, gid = r["species"], r["source_id"]
+    ids = {gid, r["local_id"], *r["other_ids"].split("|")} - {"", "."}
+    same, other = [], []
+
+    for ident in sorted(ids):
+        for a in markers[sp, ident]:
+            same.append(f"{a['marker']}:{ident}:{a['globOG']}")
+
+    # A second overlapping annotation is separate from the reconciled match.
+    if sp == "N_naja":
+        for h in hits[gid]:
+            ident = h["local_id"]
+            if ident in ids:
+                continue
+            for a in markers[sp, ident]:
+                strands = h["strand"] + "/" + h["local_strand"]
+                other.append(f"{a['marker']}:{ident}:{a['globOG']}:{strands}")
+
+    r.update(prior_label=prior_label(r, ids), same_id_marker="|".join(same) or ".",
+             other_marker_overlap="|".join(other) or ".")
+    print(sp, gid, r["prior_label"], r["role"], r["assessment"], r["local_id"],
+          r["same_id_marker"], r["other_marker_overlap"], sep="\t")
+
+with out.open("w", newline="") as f:
+    w = csv.DictWriter(f, fieldnames=list(rows[0]), delimiter="\t", lineterminator="\n")
+    w.writeheader()
+    w.writerows(rows)
+
+print("PLA2 records:", len(rows))
+print("Assigned locus IDs:", len({r["locus_id"] for r in rows} - {"", "."}))
+print(out)
+PY
+```
+
+The output matches our expectations. All 23 PLA2 records were retained, with 22 assigned locus IDs and one unresolved annotation.
+| Species | Source ID | Prior label | Role | Assessment | Local ID | Same-ID marker | Other overlap |
+|---|---|---|---|---|---|---|---|
+| *G. ussuriensis* | PLA2-2 | — | core | curated_consistent | — | — | — |
+| *G. ussuriensis* | PLA2-3 | — | core | curated_consistent | — | — | — |
+| *G. ussuriensis* | PLA2-4 | — | disrupted | disrupted | — | — | — |
+| *G. ussuriensis* | PLA2-5 | — | core | curated_consistent | — | — | — |
+| *G. ussuriensis* | PLA2-6 | — | core | curated_consistent | — | — | — |
+| *G. ussuriensis* | PLA2-7 | — | core | curated_consistent | — | — | — |
+| *G. shedaoensis* | Gshe_Contig255_G00046 | — | divergent | intact | — | — | — |
+| *G. shedaoensis* | PLA2-1 | — | provisional | intact | — | — | — |
+| *G. shedaoensis* | PLA2-2 | — | provisional | intact | — | — | — |
+| *G. shedaoensis* | Gshe_Contig255_G00048 | — | provisional | intact | — | — | — |
+| *G. shedaoensis* | Gshe_Contig255_G00049 | — | possible_merge | unresolved | — | **MUL1¹** | — |
+| *C. adamanteus* | PLA2-E | PLA2-E | additional_homolog | ends_unverified | — | — | — |
+| *C. adamanteus* | PLA2-B | PLA2-B | published | ends_unverified | — | — | — |
+| *C. adamanteus* | PLA2-C | PLA2-C | published | ends_unverified | — | — | — |
+| *C. adamanteus* | PLA2-A | PLA2-A | published | ends_unverified | — | — | — |
+| *C. adamanteus* | PLA2-D | PLA2-D | additional_homolog | ends_unverified | — | — | — |
+| *C. gasperettii* | gene-23184 | putative_PLA2G2E | neighbor | review | — | — | — |
+| *C. gasperettii* | CG-PLA2-gD | CG-PLA2-gD | published | ends_unverified | — | — | — |
+| *C. gasperettii* | CG-PLA2-gC | CG-PLA2-gC | published | ends_unverified | — | — | — |
+| *C. gasperettii* | Pla2g2F | PLA2G2F | neighbor | ends_unverified | — | — | — |
+| *N. naja* | Nana37624 | group_II | group_II_label | catalog_complete | gene-E2320_006364 | — | **OTUD3²** |
+| *N. naja* | Nana37625 | group_II | group_II_label | catalog_complete | gene-E2320_006365 | — | — |
+| *N. naja* | Nana37627 | group_II | group_II_label | catalog_complete | gene-E2320_006357 | — | — |
+
+#### SVMP
+Run the script below to consolidate the SVMP records:
+```sh
+# 0. activate conda env
+conda activate funannotate
+
+# 1. consolidate existing SVMP classification evidence
+python - <<'PY'
+
+import csv
+from collections import defaultdict
+from pathlib import Path
+
+root = Path("/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/synteny/toxin_microsynteny_v2")
+
+work = root / "05_classification"
+
+src = work / "step5_2_model_assessment.tsv"
+out = work / "step5_3_3_SVMP_evidence.tsv"
+
+
+# 1. Keep every SVMP record, including those without a locus ID.
+with src.open(newline="") as f:
+
+    reader = csv.DictReader(f, delimiter="\t")
+
+    fields = reader.fieldnames
+
+    rows = [r for r in reader if r["family"] == "SVMP"]
+
+if not rows:
+    raise ValueError("No SVMP records found")
+
+
+# 2. Group by existing classifications without changing any decisions.
+groups = defaultdict(list)
+
+for r in rows:
+
+    key = (r["species"], r["role"], r["assessment"], r["genomic_context"])
+
+    groups[key].append(r)
+
+
+def loci(records):
+
+    return {(r["species"], r["locus_id"]) for r in records if r["locus_id"] not in ("", ".")}
+
+
+print("Species\tRole\tAssessment\tContext\tRecords\tLocus_IDs\tUnassigned")
+
+for key, group in groups.items():
+
+    missing = [r["source_id"] for r in group if r["locus_id"] in ("", ".")]
+
+    print(*key, len(group), len(loci(group)), ",".join(missing) or ".", sep="\t")
+
+
+# 3. Export original records in their original order.
+with out.open("w", newline="") as f:
+
+    writer = csv.DictWriter(f, fieldnames=fields, delimiter="\t", lineterminator="\n")
+
+    writer.writeheader()
+
+    writer.writerows(rows)
+
+
+print("SVMP records:", len(rows))
+print("Distinct assigned locus IDs:", len(loci(rows)))
+print(out)
+
+PY
+```
+
+The output should look like this:
+| Species | Role | Assessment | Genomic context | Records | Assigned locus IDs | Unassigned records |
+|---|---|---|---|---:|---:|---|
+| *G. ussuriensis* | core | curated_consistent | cluster | 17 | 17 | — |
+| *G. ussuriensis* | overlap_16_17 | unresolved | uncertain | 2 | 0 | SVMP-16, SVMP-17 |
+| *G. shedaoensis* | chromosomal | intact | incomplete | 1 | 1 | — |
+| *G. shedaoensis* | boundary_partial | partial | incomplete | 1 | 1 | — |
+| *C. adamanteus* | published | ends_unverified | cluster | 23 | 23 | — |
+| *C. gasperettii* | ancestor_like | ends_unverified | outside_cluster | 1 | 1 | — |
+| *C. gasperettii* | published | ends_unverified | cluster | 13 | 13 | — |
+| *N. naja* | catalog_complete | catalog_only | catalog_only | 1 | 0 | Nana28324 |
+| *N. naja* | catalog_complete | catalog_complete | matched_span | 5 | 5 | — |
+| *N. naja* | catalog_incomplete | catalog_incomplete | matched_span | 2 | 2 | — |
+| **Total** | | | | **66** | **63** | **3** |
+
+The species-by-species breakdown is as follows:
+
+1. G. ussuriensis
+- All 17 curated core SVMP models passed the previous gene integrity assessment.
+- SVMP-16 and SVMP-17 remain unresolved due to their overlapping annotations.
+- Neither unresolved record was assigned an independent locus ID.
+The current inventory therefore contains 17 confidently assigned SVMP loci and two unresolved annotation records.
+
+2. G. shedaoensis
+- One intact and one partial SVMP model were identified.
+- Both models have assigned locus IDs.
+- The genomic context remains incomplete because the SVMP region potentially extends beyond the assembled chromosome boundary. Therefore, the complete SVMP copy number and cluster organization cannot be reliably determined. The partial model also cannot be confidently classified as a pseudogene.
+
+3. C. adamanteus
+- All 23 published SVMP annotations have assigned locus IDs.
+- All occur within the SVMP cluster.
+- All received the ends_unverified assessment.
+The existing annotations passed the structural consistency checks, although their coding boundaries have not been independently verified.
+
+4. C. gasperettii
+- Thirteen published SVMP annotations occur within the cluster.
+- One additional ancestor-like homolog occurs outside the cluster.
+- All 14 models have assigned locus IDs and unverified coding boundaries.
+The distinction between 13 clustered SVMP annotations and 14 total SVMP-associated annotations should be maintained.
+
+5. N. naja
+- Five catalog-complete models correspond to local genome annotations.
+- Two catalog-incomplete models also correspond to local genome annotations.
+- One catalog-complete model, Nana28324, lacks a corresponding local annotation.
+
 #### Determine eligibility for microsynteny and phylogeny separately
+We have completed the inventory reconciliation, flanking gene assessment, gene model assessment and classification review for both families. We can now consolidate these results into a single inventory containing 89 annotation records, with separate eligibility decisions for each analysis.
+```sh
+# 0. activate conda env
+conda activate funannotate
+
+# 1. determine eligibility for microsynteny and phylogeny
+python - <<'PY'
+
+import csv
+from collections import Counter, defaultdict
+from pathlib import Path
+
+root = Path("/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/synteny/toxin_microsynteny_v2")
+
+work = root / "05_classification"
+
+out = work / "step5_4_eligibility.tsv"
+
+
+# 1. Read both evidence tables without joining on missing locus IDs.
+rows = []
+
+for name in ("step5_3_1_PLA2_evidence.tsv", "step5_3_3_SVMP_evidence.tsv"):
+
+    with (work / name).open(newline="") as f:
+
+        batch = list(csv.DictReader(f, delimiter="\t"))
+
+        if not batch:
+            raise ValueError(f"No records in {name}")
+
+        rows.extend(batch)
+
+
+# 2. Apply the interval evidence from Step 5.1.
+conditional = {
+    ("G_shedaoensis", "PLA2"): "MUL1_boundary_unresolved",
+    ("N_naja", "PLA2"): "OTUD3_overlaps_interval"
+}
+
+
+def map_decision(r):
+
+    status = r["map_status"]
+
+    key = r["species"], r["family"]
+
+    if status == "exclude":
+        return "exclude", r["genomic_context"]
+
+    if status == "context":
+        return "context", "catalog_only" if r["assessment"] == "catalog_only" else r["role"]
+
+    if r["locus_id"] in ("", "."):
+        return "exclude", "unassigned_locus"
+
+    if key in conditional:
+        return "conditional", conditional[key]
+
+    if status != "planned":
+        return "conditional", status
+
+    return "include", r["genomic_context"]
+
+
+# 3. Evaluate tree eligibility independently of map eligibility.
+def tree_decision(r):
+
+    a = r["assessment"]
+
+    if r["tree_status"] == "exclude" or a in ("partial", "catalog_incomplete", "disrupted", "unresolved", "catalog_only"):
+        return "exclude", a
+
+    if r["locus_id"] in ("", "."):
+        return "exclude", "unassigned_locus"
+
+    reasons = []
+
+    if r["tree_status"] != "planned":
+        reasons.append(r["role"])
+
+    if a not in ("curated_consistent", "intact", "catalog_complete"):
+        reasons.append(r["notes"] if a == "review" else a)
+
+    if reasons:
+        return "review", "|".join(reasons)
+
+    return "candidate", a
+
+
+# 4. Preserve original fields and add both decisions and reasons.
+counts = defaultdict(Counter)
+
+for r in rows:
+
+    m, mr = map_decision(r)
+
+    t, tr = tree_decision(r)
+
+    r.update(map_use=m, map_reason=mr, tree_use=t, tree_reason=tr)
+
+    counts[r["species"], r["family"]].update(["map_" + m, "tree_" + t])
+
+
+fields = list(dict.fromkeys(k for r in rows for k in r))
+
+with out.open("w", newline="") as f:
+
+    w = csv.DictWriter(f, fieldnames=fields, restval=".", delimiter="\t", lineterminator="\n")
+
+    w.writeheader()
+
+    w.writerows(rows)
+
+
+# 5. Count records separately for each analysis.
+cols = "map_include map_conditional map_context map_exclude tree_candidate tree_review tree_exclude".split()
+
+print("Species", "Family", *cols, sep="\t")
+
+counts["Total", "both"] = sum(counts.values(), Counter())
+
+for (sp, fam), c in counts.items():
+
+    print(sp, fam, *(c[k] for k in cols), sep="\t")
+
+print("Records:", len(rows))
+print(out)
+
+PY
+```
+
+The output can be summarized like so:
+| Analysis | Eligibility | PLA2 | SVMP | Total |
+|---|---|---:|---:|---:|
+| Microsynteny | Include | 12 | 60 | 72 |
+| | Conditional | 6 | 0 | 6 |
+| | Genomic context | 4 | 1 | 5 |
+| | Exclude | 1 | 5 | 6 |
+| Phylogeny | Candidate | 8 | 23 | 31 |
+| | Review | 13 | 37 | 50 |
+| | Exclude | 2 | 6 | 8 |
+
+Below are the excluded regions:
+| Species | Family | Gene ID | Microsynteny | Phylogeny | Reason for exclusion |
+|---|---|---|---|---|---|
+| *G. ussuriensis* | PLA2 | PLA2-4 | Context | **Exclude** | Disrupted gene model |
+| *G. ussuriensis* | SVMP | SVMP-16 | **Exclude** | **Exclude** | Unresolved overlapping annotation |
+| *G. ussuriensis* | SVMP | SVMP-17 | **Exclude** | **Exclude** | Unresolved overlapping annotation |
+| *G. shedaoensis* | PLA2 | Gshe_Contig255_G00049 | **Exclude** | **Exclude** | Potentially merged model associated with MUL1 |
+| *G. shedaoensis* | SVMP | SVMP-1 | **Exclude** | Candidate | Incompletely assembled genomic region |
+| *G. shedaoensis* | SVMP | Gshe_Contig7_G00267 | **Exclude** | **Exclude** | Partial model near chromosome boundary |
+| *C. gasperettii* | SVMP | rna-SVMP-ancestor-1 | **Exclude** | Review | Located outside the focal SVMP cluster |
+| *N. naja* | SVMP | Nana28324 | Context | **Exclude** | No corresponding local gene model |
+| *N. naja* | SVMP | Nana28329 | Include | **Exclude** | Incomplete ORF in published catalog |
+| *N. naja* | SVMP | Nana28334 | Include | **Exclude** | Incomplete ORF in published catalog |
