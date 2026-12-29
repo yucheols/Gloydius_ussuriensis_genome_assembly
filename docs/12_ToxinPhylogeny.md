@@ -70,7 +70,7 @@ Now, let's add the curated SVMP and PLA2 loci annotated in our G. ussuriensis re
 | Mochales-Riaño et al. (2025) | 184 | 207 |
 | Additional *Gloydius* references | 3 | 12 |
 | Our curated genomic candidates | 5 | 17 |
-| **Combined dataset before QC** | **192** | **236** |
+| **Combined dataset** | **192** | **236** |
 
 For now, we will maintain the original toxin identifiers created by `ToxCodAn-Genome` (e.g., PLA2-2, SVMP-1). Below are our input files on Mendel:
 | File | Purpose |
@@ -79,3 +79,155 @@ For now, we will maintain the original toxin identifiers created by `ToxCodAn-Ge
 | `SVMP_references.fasta` | 219 reference sequences |
 | `core_candidates.pep.fasta` | Previously curated protein annotations |
 | `step5_4_eligibility.tsv` | Phylogenetic analyses eligibility decisions made during [toxin gene data prep](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/10_ToxinGeneAnalysesPrep.md#10-preparation-for-toxin-gene-analyses) step |
+
+Run the script below on Mendel to merge all the necessary sequence files:
+```sh
+# 0. activate conda environment
+conda activate funannotate
+
+python - <<'PY'
+
+from pathlib import Path
+import csv
+
+# 1. define directories and input files
+project = Path("/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo")
+
+syn = project / "synteny/toxin_microsynteny_v2"
+work = project / "toxin_phylo"
+out = work / "03_combined"
+
+pep = syn / "00_reference/G_ussuriensis/core_candidates.pep.fasta"
+table = syn / "05_classification/step5_4_eligibility.tsv"
+
+
+# 2. define FASTA reader
+def fasta(path):
+
+    text = path.read_text(encoding="utf-8-sig").strip()
+
+    if not text.startswith(">"):
+        raise ValueError(f"Invalid FASTA: {path}")
+
+    records = {}
+
+    for block in text[1:].split("\n>"):
+
+        header, _, body = block.partition("\n")
+        key = header.split()[0] if header.strip() else ""
+        seq = "".join(body.split())
+
+        if not key or not seq or key in records:
+            raise ValueError(f"Empty or duplicate record in {path.name}: {key}")
+
+        records[key] = seq
+
+    return text + "\n", records
+
+
+# 3. read phylogenetic eligibility decisions from Document 10
+with table.open(encoding="utf-8-sig", newline="") as f:
+
+    reader = csv.DictReader(f, delimiter="\t")
+
+    required = {"species", "family", "tree_use", "source_id", "locus_id"}
+
+    if not required.issubset(reader.fieldnames or []):
+        raise ValueError("Use the full Step 5.4 table on Mendel, including tree_use")
+
+    rows = [r for r in reader if r["species"] == "G_ussuriensis" and r["tree_use"] == "candidate"]
+
+
+# 4. read curated protein annotations
+_, proteins = fasta(pep)
+
+expected = {
+    "PLA2": (187, {2, 3, 5, 6, 7}),
+    "SVMP": (219, set(range(1, 21)) - {6, 16, 17})
+}
+
+files = {}
+manifest = ["family\torigin\tsource_id\tfasta_id"]
+summary = []
+
+
+# 5. check identifiers and combine records separately by family
+for family, (nref, numbers) in expected.items():
+
+    raw, refs = fasta(work / f"{family}_references.fasta")
+
+    selected = [r for r in rows if r["family"] == family]
+
+    ids = {r["source_id"]: r["locus_id"] for r in selected}
+
+    wanted = {f"{family}-{i}" for i in numbers}
+
+    if len(refs) != nref:
+        raise ValueError(f"{family}: expected {nref} references, found {len(refs)}")
+
+    if len(selected) != len(wanted) or set(ids) != wanted:
+        raise ValueError(f"{family}: check Step 5.4 rows. IDs differing from plan: {sorted(set(ids) ^ wanted)}")
+
+    if wanted - proteins.keys():
+        raise ValueError(f"Missing peptide IDs: {sorted(wanted - proteins.keys())}")
+
+    manifest.extend(f"{family}\treference\t{k}\t{k}" for k in refs)
+
+    added = ""
+
+    for i in sorted(numbers):
+
+        key = f"{family}-{i}"
+        locus = ids[key]
+
+        if locus != f"G_ussuriensis__{key}" or locus in refs:
+            raise ValueError(f"Unexpected or repeated locus ID: {locus}")
+
+        added += f">{locus}\n{proteins[key]}\n"
+
+        manifest.append(f"{family}\tG_ussuriensis_genome\t{key}\t{locus}")
+
+    files[f"G_ussuriensis_{family}.fasta"] = added
+    files[f"{family}_combined.fasta"] = raw + added
+
+    summary.append(f"{family}: {len(refs)} + {len(ids)} = {len(refs) + len(ids)} records")
+
+
+# 6. export FASTA files and sequence inventory
+files["sequence_manifest.tsv"] = "\n".join(manifest) + "\n"
+
+out.mkdir(exist_ok=True)
+
+for name, data in files.items():
+
+    path = out / name
+
+    if path.exists() and path.read_bytes() != data.encode():
+        raise FileExistsError(f"Existing output differs: {path}")
+
+for name, data in files.items():
+
+    path = out / name
+
+    if not path.exists():
+
+        with path.open("xb") as f:
+            f.write(data.encode())
+
+
+# 7. print summary
+print(*summary, sep="\n")
+print("PLA2-5 and PLA2-6 identical:", proteins["PLA2-5"] == proteins["PLA2-6"])
+print("Manifest rows:", len(manifest) - 1)
+print("Output:", out)
+
+PY
+```
+
+The output should look like this:
+```sh
+PLA2: 187 + 5 = 192 records
+SVMP: 219 + 17 = 236 records
+PLA2-5 and PLA2-6 identical: True
+Manifest rows: 428
+```
