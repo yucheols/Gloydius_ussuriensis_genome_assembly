@@ -63,4 +63,19 @@ SVMP_references.fasta   219 records
 scp * yshin@mendel.sdmz.amnh.org:/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/toxin_phylo
 ```
 
+### Extract and add curated G. ussuriensis sequences
+Now, let's add the curated SVMP and PLA2 loci annotated in our G. ussuriensis reference genome. Below is the expected sequence counts based on our compiled comparative dataset and curated toxins list.
+| Dataset | PLA2 | SVMP |
+|---|---:|---:|
+| Mochales-Riaño et al. (2025) | 184 | 207 |
+| Additional *Gloydius* references | 3 | 12 |
+| Our curated genomic candidates | 5 | 17 |
+| **Combined dataset before QC** | **192** | **236** |
 
+For now, we will maintain the original toxin identifiers created by `ToxCodAn-Genome` (e.g., PLA2-2, SVMP-1). Below are our input files on Mendel:
+| File | Purpose |
+|---|---|
+| `PLA2_references.fasta` | 187 reference sequences |
+| `SVMP_references.fasta` | 219 reference sequences |
+| `core_candidates.pep.fasta` | Previously curated protein annotations |
+| `step5_4_eligibility.tsv` | Phylogenetic analyses eligibility decisions made during [toxin gene data prep](https://github.com/yucheols/Gloydius_ussuriensis_genome_assembly/blob/main/docs/10_ToxinGeneAnalysesPrep.md#10-preparation-for-toxin-gene-analyses) step |
