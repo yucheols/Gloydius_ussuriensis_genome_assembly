@@ -298,3 +298,108 @@ Here are the flags we are supplying to `mafft`
 - `--amino`: Explicitly tells `mafft` that the input sequences are amino acids
 - `--auto`: Automatically selects an alignment algorithm based on dataset size
 - `--inputorder`: Preserves the original sequence order in the output FASTA file
+
+### Alignment inspection
+`mafft` run on Mendel will take less than 30 seconds to run. Inspect the alignment once the job finishes running:
+```sh
+# 1. define directories
+PROJECT="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo"
+MAFFT="${PROJECT}/toxin_phylo/04_mafft"
+
+# 2. identify the latest job
+JOBID=$(ls -1 "${MAFFT}" | grep -E '^[0-9]+$' | sort -n | tail -1)
+OUT="${MAFFT}/${JOBID}"
+
+echo "Job ID: ${JOBID}"
+
+# 3. check output files
+ls -lh "${OUT}"
+
+# 4. retrieve alignment summary
+cat "${OUT}/summary.tsv"
+
+# 5. identify alignment strategies selected by MAFFT
+for FAMILY in PLA2 SVMP; do
+
+    echo
+    echo "===== ${FAMILY} ====="
+
+    grep -A 2 'Strategy:' "${OUT}/${FAMILY}.mafft.log"
+
+done
+```
+This will tell us that PLA2 dataset was aligned using the L-INS-i algorithm with iterative refinement, and SVMP dataset was aligned with the FFT-NS-i algorithm with iterative refinement.
+
+Next, we will scp the alignments to a local directory (`inputs/toxin_phylo/alignments`) and visually inspect them on Geneious Prime.
+![alt text](/docs/etc/svmp_aln.png)
+
+Both SVMP and PLA2 alignments will show that the alignments have substantial regions of consistently high coverage (blue chunk), and the low-coverage regions appear predominantly concentrated at the termini. This pattern is consistent with the substantial structural variation expected among toxin homologs. We will conduct phylogenetic analyses using untrimmed alignments.
+
+### Maximum-likelihood phylogenetic analyses
+Run this for SVMP:
+```sh
+#!/bin/bash
+#SBATCH --job-name=SVMP_iqtree3
+#SBATCH --nodes=1
+#SBATCH --partition=compute
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=16G
+#SBATCH --time=24:00:00
+#SBATCH --mail-type=ALL
+#SBATCH --mail-user=yshin@amnh.org
+#SBATCH --output=/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/scripts/outfiles/slurm-%x_%j.out
+#SBATCH --error=/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/scripts/outfiles/slurm-%x_%j.err
+
+# activate conda env
+source ~/.bash_profile
+conda activate iqtree3
+set -euo pipefail
+
+# set paths
+ROOT="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/toxin_phylo"
+MAFFT_ID=13264542
+
+IN="$ROOT/04_mafft/$MAFFT_ID"
+OUT="$ROOT/05_iqtree3/$MAFFT_ID"
+mkdir -p "$OUT"
+
+# run iqtree3 on the SVMP alignment
+iqtree -s "$IN/SVMP_aligned.fasta" -st AA -m MFP \
+   -B 1000 --alrt 1000 --keep-ident --seed 12345 \
+   -T "$SLURM_CPUS_PER_TASK" --prefix "$OUT/SVMP"
+```
+
+... and run this for PLA2:
+```sh
+#!/bin/bash
+#SBATCH --job-name=PLA2_iqtree3
+#SBATCH --nodes=1
+#SBATCH --partition=compute
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=16G
+#SBATCH --time=24:00:00
+#SBATCH --mail-type=ALL
+#SBATCH --mail-user=yshin@amnh.org
+#SBATCH --output=/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/scripts/outfiles/slurm-%x_%j.out
+#SBATCH --error=/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/scripts/outfiles/slurm-%x_%j.err
+
+# activate conda env
+source ~/.bash_profile
+conda activate iqtree3
+set -euo pipefail
+
+# set paths
+ROOT="/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/toxin_phylo"
+MAFFT_ID=13264542
+
+IN="$ROOT/04_mafft/$MAFFT_ID"
+OUT="$ROOT/05_iqtree3/$MAFFT_ID"
+mkdir -p "$OUT"
+
+# run iqtree3 on the PLA2 alignment
+iqtree -s "$IN/PLA2_aligned.fasta" -st AA -m MFP \
+   -B 1000 --alrt 1000 --keep-ident --seed 12345 \
+   -T "$SLURM_CPUS_PER_TASK" --prefix "$OUT/PLA2"
+```
