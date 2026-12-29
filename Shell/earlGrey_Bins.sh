@@ -1,10 +1,10 @@
 #!/bin/bash
 #SBATCH --job-name=earlGrey_Bins
 #SBATCH --nodes=1
-#SBATCH --cpus-per-task=48
-#SBATCH --mem=300G
-#SBATCH --time=180:00:00
-#SBATCH --partition=compute
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=600G
+#SBATCH --time=300:00:00
+#SBATCH --partition=bigmem
 #SBATCH --mail-type=ALL
 #SBATCH --mail-user=yshin@amnh.org
 #SBATCH --output=/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/scripts/outfiles/slurm-%x_%j.out
