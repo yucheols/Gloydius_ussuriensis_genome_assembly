@@ -403,3 +403,12 @@ iqtree -s "$IN/PLA2_aligned.fasta" -st AA -m MFP \
    -B 1000 --alrt 1000 --keep-ident --seed 12345 \
    -T "$SLURM_CPUS_PER_TASK" --prefix "$OUT/PLA2"
 ```
+
+Here's the breakdown of the flags used:
+- `-st`: Specify sequence type as either of DNA, AA, BIN, MORPH, CODON or NT2AA for DNA, amino-acid, binary, morphological, codon or DNA-to-AA-translated sequences
+- `-m MFP`: Extended model selection followed by tree inference
+- `-B`: Replicates for ultrafast bootstrap (>=1000)
+- `--alrt`: Specify number of replicates to compute SH-aLRT (Shimodaira–Hasegawa-like approximate likelihood ratio test)
+- `--keep-ident`: Keep identical sequences in the alignment
+- `--seed`: Random seed number 
+- `-T`: Number of cores/threads or AUTO-detect 
