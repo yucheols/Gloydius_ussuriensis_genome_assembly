@@ -404,7 +404,7 @@ iqtree -s "$IN/PLA2_aligned.fasta" -st AA -m MFP \
    -T "$SLURM_CPUS_PER_TASK" --prefix "$OUT/PLA2"
 ```
 
-Here's the breakdown of the flags used:
+Here's the breakdown of the flags used, as per iqtree documentation and user manual:
 - `-st`: Specify sequence type as either of DNA, AA, BIN, MORPH, CODON or NT2AA for DNA, amino-acid, binary, morphological, codon or DNA-to-AA-translated sequences
 - `-m MFP`: Extended model selection followed by tree inference
 - `-B`: Replicates for ultrafast bootstrap (>=1000)
