@@ -412,3 +412,19 @@ Here's the breakdown of the flags used, as per iqtree documentation and user man
 - `--keep-ident`: Keep identical sequences in the alignment
 - `--seed`: Random seed number 
 - `-T`: Number of cores/threads or AUTO-detect 
+
+Once the analyses finish, we can scp the output files and plot them locally. Below are some of the essential & useful files:
+| File | Purpose |
+|---|---|
+| `.treefile` | Maximum-likelihood tree with SH-aLRT and ultrafast bootstrap support |
+| `.iqtree` | Best-fitting substitution model, likelihood and analysis summary |
+| `.log` | Complete execution log |
+| `.contree` | Bootstrap consensus tree |
+
+```sh
+cd /home/yshin/Gloydius_ussuriensis_genome_assembly/outputs/toxin_phylo
+scp yshin@mendel.sdmz.amnh.org:/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/toxin_phylo/05_iqtree3/13264542/*.treefile .
+scp yshin@mendel.sdmz.amnh.org:/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/toxin_phylo/05_iqtree3/13264542/*.iqtree .
+scp yshin@mendel.sdmz.amnh.org:/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/toxin_phylo/05_iqtree3/13264542/*.log .
+scp yshin@mendel.sdmz.amnh.org:/home/yshin/mendel-nas1/snake_genome_ass/G_ussuriensis_Chromo/toxin_phylo/05_iqtree3/13264542/*.contree .
+```
